@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 /** The only page a stranger ever sees. It is complete in itself: nothing else is served without the passphrase. */
 const css = `
-:root{color-scheme:light}*{box-sizing:border-box;margin:0}
+:root{color-scheme:light dark}*{box-sizing:border-box;margin:0}
 body{min-height:100dvh;display:grid;place-items:center;padding:24px;font:600 18px/1.4 ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;color:#3a2420;background:#8fb3b0 repeating-linear-gradient(0deg,#0000 0 3px,#fff1 3px 4px) 0 0,#8fb3b0;background-image:repeating-linear-gradient(0deg,rgb(255 255 255/.07) 0 2px,rgb(40 70 70/.06) 2px 4px),repeating-linear-gradient(90deg,rgb(255 255 255/.07) 0 2px,rgb(40 70 70/.06) 2px 4px)}
 form{width:min(400px,100%);padding:34px 30px;background:#fbf0d8;border-radius:26px;outline:3px dashed #d98a5c;outline-offset:-12px;box-shadow:0 5px 0 #d8c39a,0 22px 34px rgb(30 50 50/.35);text-align:center}
 h1{font-size:34px;line-height:1.05;margin-bottom:8px}p{margin-bottom:18px}

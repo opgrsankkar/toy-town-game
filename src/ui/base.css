@@ -2,7 +2,7 @@
   --ink: #3a2420;
   --soft: #5c4034;
   --cream: #fff6e2;
-  color-scheme: light;
+  color-scheme: light dark;
   font-family: 'Fredoka Variable', ui-rounded, system-ui, sans-serif;
   color: var(--ink);
 }
