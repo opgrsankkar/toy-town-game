@@ -1,13 +1,13 @@
 // Plays a real game with a tablet and several phones, and photographs it.
 // node tools/play.mjs <out> [players=4] [tablet=1280x800] [phone=390x844] [seconds=60] [scale=2]
 import { mkdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 const [out, n = '4', tab = '1280x800', pho = '390x844', secs = '60', scale = '2'] = process.argv.slice(2);
 const base = process.env.BASE ?? 'http://127.0.0.1:5188', key = process.env.KEY ?? 'only-for-testing';
 mkdirSync(out, { recursive: true });
 const size = (s) => { const [width, height] = s.split('x').map(Number); return { width, height }; };
 const names = ['Olive', 'Bram', 'Priya', 'Dot', 'Kofi', 'Grandpa Joe', 'Mei', 'Theo'];
-const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
+const b = process.env.SAFARI ? await webkit.launch() : await chromium.launch({ channel: 'chrome', args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
 const errors = [];
 async function page(viewport, touch) {
   const c = await b.newContext({ viewport, deviceScaleFactor: Number(scale), hasTouch: touch, isMobile: touch });

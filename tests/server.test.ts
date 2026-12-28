@@ -73,6 +73,16 @@ test('guessing is slowed down', async () => {
   assert.equal((await fetch(url + '/door', { method: 'POST', body: KEY })).status, 429);
   await app.stop();
 });
+test('strangers guessing cannot lock the players out, or slip past by guessing all at once', async () => {
+  const { app, url } = await open();
+  const say = (body: string, from: string) => fetch(url + '/door', { method: 'POST', body, headers: { 'x-forwarded-for': from } }).then((r) => r.status);
+  const burst = await Promise.all(Array.from({ length: 40 }, (_, i) => say('no' + i, '203.0.113.1')));
+  assert.equal(burst.filter((s) => s === 403).length, 10);
+  await Promise.all(Array.from({ length: 80 }, (_, i) => say('no', '198.51.100.' + i)));
+  assert.equal(await say('no', '198.51.100.1'), 429, 'a second wrong guess has to wait');
+  assert.equal(await say(KEY, '192.0.2.7'), 204, 'a player still gets in');
+  await app.stop();
+});
 test('files outside the site stay out of reach', async () => {
   const { app, port, cookie } = await open();
   for (const p of ['/../package.json', '/..%2f..%2fetc/passwd', '/%00', '/assets/%2e%2e/%2e%2e/x', '/%E0%A4%A']) {

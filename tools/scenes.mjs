@@ -2,7 +2,7 @@
 // node tools/scenes.mjs <data folder> <out> <scene,scene…> [tablet sizes] [phone sizes]      (start tools/try.sh with DATA=<data folder>)
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 const [data, out, want = 'all', tabs = '1280x800', phos = '390x844'] = process.argv.slice(2), base = 'http://127.0.0.1:5188', scale = Number(process.env.SCALE ?? 1.5);
 const shops = [1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 22, 23], pieces = ['whale', 'fox', 'owl', 'toadstool', 'cactus', 'teapot', 'balloon', 'van'], names = ['Olive', 'Bram', 'Priya', 'Dot', 'Kofi', 'Grandpa Joe', 'Mei', 'Theo'];
 function game(n, own, phase, at = [], extra = {}) {
@@ -24,7 +24,7 @@ mkdirSync(out, { recursive: true });
 for (const [code, [, g]] of Object.entries(S)) writeFileSync(`${data}/${code}.json`, JSON.stringify({ v: 1, code, game: g, tokens: Object.fromEntries(g.players.map((p) => ['seat-token-for-testing-' + p.id, p.id])), touched: Date.now() }));
 execFileSync('tools/try.sh', { env: { ...process.env, DATA: data, NOBUILD: '1' } });
 await new Promise((r) => setTimeout(r, 700));
-const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] }), list = Object.entries(S).filter(([, [n]]) => want === 'all' || want.split(',').includes(n));
+const b = process.env.SAFARI ? await webkit.launch() : await chromium.launch({ channel: 'chrome', args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] }), list = Object.entries(S).filter(([, [n]]) => want === 'all' || want.split(',').includes(n));
 const size = (s) => { const [width, height] = s.split('x').map(Number); return { width, height }; };
 const open = async (viewport, touch, store, url) => {
   const c = await b.newContext({ viewport, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch });

@@ -49,8 +49,11 @@ export function serve(o: Options) {
   const minute = setInterval(() => ((tries = new Map()), (all = 0)), 60e3);
 
   const door = (q: IncomingMessage, r: ServerResponse) => {
-    const who = host(q), n = (tries.get(who) ?? 0) + 1;
-    if (n > LIMITS.tries || all >= LIMITS.triesAll) return void r.writeHead(429, { ...HEAD, 'Retry-After': '60' }).end();
+    const who = host(q);
+    // When strangers are guessing from many addresses, somebody who hasn't got it wrong yet still gets a try.
+    const full = () => { const had = tries.get(who) ?? 0; return had >= LIMITS.tries || (all >= LIMITS.triesAll && had > 0); };
+    const wait = () => void r.writeHead(429, { ...HEAD, 'Retry-After': '60' }).end();
+    if (full()) return wait();
     let body = '';
     q.setEncoding('utf8');
     q.on('data', (d: string) => {
@@ -59,9 +62,11 @@ export function serve(o: Options) {
     });
     q.on('error', () => {});
     q.on('end', () => {
+      // Asked again here, or many guesses sent at the same moment would all slip past.
+      if (full()) return wait();
       const said = body.trim();
       if (!same(said, o.key) && !same(said, invite)) {
-        tries.set(who, n);
+        tries.set(who, (tries.get(who) ?? 0) + 1);
         all++;
         return void r.writeHead(403, HEAD).end();
       }
