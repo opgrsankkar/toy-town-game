@@ -9,6 +9,11 @@ export function setMuted(m: boolean) {
   store.set('mute', m);
   if (ctx) out.gain.setTargetAtTime(m ? 0 : 0.5, ctx.currentTime, 0.02);
 }
+/** Quiet until somebody asks for sound, without remembering it for next time. Off again, it goes back to what was chosen. */
+export function hush(on: boolean) {
+  muted = on || (store.get<boolean>('mute') ?? false);
+  if (ctx) out.gain.setTargetAtTime(muted ? 0 : 0.5, ctx.currentTime, 0.02);
+}
 function wake() {
   if (!ctx) {
     try { ctx = new AudioContext(); } catch { return; }

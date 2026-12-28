@@ -198,6 +198,7 @@ sheet['icon-star'] = () => icon((c) => P(c, 'M80 32l15 32 35 4-26 24 7 35-31-18-
 sheet['icon-build'] = () => icon((c) => { P(c, 'M44 46h50q18 2 24 22-14-8-26-6v10H44z'); P(c, 'M69 78v48', 18); });
 sheet['icon-swap'] = () => icon((c) => { P(c, 'M40 62h62M88 44l20 18-20 18', 14); P(c, 'M120 102H58M72 84l-20 18 20 18', 14); });
 sheet['icon-deal'] = () => icon((c) => { P(c, 'M34 62h70M88 42l22 20-22 20', 17); P(c, 'M126 104H56M72 84l-22 20 22 20', 17); }, '#c2324a');
+sheet['icon-screens'] = () => icon((c) => { P(c, 'M84 98H30V38h88v22', 13); P(c, 'M80 74h54v48H80z', 13); }, '#23707f');
 sheet['icon-crown'] = () => icon((c) => P(c, 'M36 112V54l24 22 20-34 20 34 24-22v58z'), '#f0b540');
 document.body.style.cssText = 'margin:0;background:#8fb3b0;display:flex;flex-wrap:wrap;gap:6px';
 const shots: Record<string, string> = {}, only = new URLSearchParams(location.search).get('only');

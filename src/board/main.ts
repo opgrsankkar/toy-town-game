@@ -9,7 +9,7 @@ import { startCraft } from '../ui/craft.ts';
 import { h, img, stayAwake, store } from '../ui/dom.ts';
 import { Line } from '../ui/net.ts';
 import { Replay } from '../ui/replay.ts';
-import { isMuted, setMuted, sound } from '../ui/sound.ts';
+import { hush, isMuted, setMuted, sound } from '../ui/sound.ts';
 import { Actors } from './actors.ts';
 import { Banner, Card, Door, Lobby, Tags } from './hud.ts';
 import { Stage } from './stage.ts';
@@ -27,13 +27,22 @@ if (q === 'high' || q === 'medium' || q === 'low') { stage.autoQuality = false; 
 const town = new Town(), actors = new Actors(stage, town);
 stage.scene.add(town.root, actors.root);
 
-const kept = store.get<string>('board') ?? '';
+// #ABCD is a town on another screen, to be shown here as well. Two boards in a room should not both make the noises.
+const linked = /^#([a-z]{4})(?=[=&]|$)/i.exec(location.hash)?.[1].toUpperCase() ?? '';
+if (linked) history.replaceState(null, '', location.pathname + location.search);
+addEventListener('hashchange', () => location.reload());
+const kept = linked || (store.get<string>('board') ?? '');
+if (linked) store.set('twin', linked);
+if (kept) hush(store.get<string>('twin') === kept);
 /** This tablet's own secret number, so it can find its towns again. */
 const me = store.get<string>('me') ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('');
 store.set('me', me);
 let code = CODE.test(kept) ? kept : '', game: Game | null = null, online: number[] = [], invite = '', skew = 0, first = true;
 const tags = new Tags(), banner = new Banner(), card = new Card(), door = new Door();
-const lobby = new Lobby((len) => line.say({ t: 'start', len }));
+const lobby = new Lobby((len) => line.say({ t: 'start', len }), () => door.type(twin, () => door.hide()));
+/** The code just typed to bring over a board from another screen. */
+let typed = '';
+function twin(c: string) { if (c === code) return door.hide(); typed = c; line.say({ t: 'board', room: c }); }
 const lost = h('div', { id: 'lost', craft: 'felt #7d4a78 r=16 stitch=#fff6e2 depth=3' }, 'Finding the way back to town…');
 lost.hidden = true;
 const speaker = h('button', { class: 'round-btn mute', craft: 'paint #3f7f8c r=26 depth=5', 'aria-label': 'Sound', onclick: () => { setMuted(!isMuted()); paintMute(); sound('tap'); } });
@@ -156,27 +165,34 @@ function rest(g: Game) {
 function hear(m: FromServer) {
   if (m.t === 'state') {
     skew = m.now - Date.now();
-    if (m.code !== code) { first = true; replay.view = null; }
+    if (m.code !== code) { first = true; replay.view = null; if (typed === m.code) store.set('twin', typed); typed = ''; hush(store.get<string>('twin') === m.code); paintMute(); }
     code = m.code;
     game = m.game;
     online = m.online;
     store.set('board', code);
-    door.hide();
+    if (first) door.hide();
     const old = replay.view;
     if (!old || (old.phase.k === 'lobby') !== (game.phase.k === 'lobby')) { lobby.show(game.phase.k === 'lobby' ? game : null, code, invite, (id) => !online.includes(id)); tags.show(game.phase.k === 'lobby' ? null : old ?? game, null, online); layout(); }
     if (m.events.length === 1 && m.events[0].t === 'bid' && !replay.busy) { sound('bid'); replay.jump(game); }
     else replay.take(game, m.events);
   } else if (m.t === 'gone') {
+    if (typed) { typed = ''; return door.wrong('There’s no town with those letters.'); }
     code = '';
     store.set('board', null);
+    if (linked && !game) return astray();
     line.say({ t: 'rooms', me });
   } else if (m.t === 'rooms') {
     const open = m.rooms.filter((r) => r.names.length);
     if (!open.length && !game) return line.say({ t: 'open', me });
-    door.show(open, (c) => { sound('tap'); if (c === code) door.hide(); else line.say({ t: 'board', room: c }); }, () => { sound('tap'); line.say({ t: 'open', me }); });
-  } else if (m.t === 'no') banner.say(m.why);
+    door.show(open, game && code ? { code, invite } : null, (c) => { sound('tap'); if (m.rooms.some((r) => r.code === c)) line.say({ t: 'board', room: c }); else twin(c); }, () => { sound('tap'); line.say({ t: 'open', me }); });
+  } else if (m.t === 'no') { if (typed) { typed = ''; door.wrong(m.why); } else banner.say(m.why); }
 }
-const line = new Line(() => (code ? { t: 'board', room: code } : { t: 'rooms', me }), hear, (up) => {
+/** A link to a town that is not there says so, rather than quietly starting another. */
+function astray() {
+  door.type(twin, () => { door.hide(); line.say({ t: 'rooms', me }); });
+  door.wrong('There’s no town with those letters. It may have closed.');
+}
+const line = new Line(() => (code ? { t: 'board', room: code } : linked && !game ? (astray(), null) : { t: 'rooms', me }), hear, (up) => {
   lost.hidden = up;
   if (up && !invite) fetch('/invite').then((r) => (r.ok ? r.text() : '')).then((t) => { invite = t; if (game?.phase.k === 'lobby') lobby.show(game, code, invite, (id) => !online.includes(id)); }).catch(() => {});
 });

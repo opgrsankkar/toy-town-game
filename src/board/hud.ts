@@ -228,7 +228,8 @@ export class Lobby {
   private len: Length = 'normal';
   private key = '';
   private top = h('div', { class: 'crest' });
-  constructor(start: (l: Length) => void) {
+  private other: HTMLButtonElement;
+  constructor(start: (l: Length) => void, other: () => void) {
     this.go = h('button', { class: 'big go', craft: 'paint #3f8a5a r=22 stitch=#fff6e2 depth=7', onclick: () => { sound('turn'); start(this.len); } }, 'Start the game');
     const pick = h('div', { class: 'lengths', role: 'radiogroup', 'aria-label': 'How long' });
     for (const [k, a, b] of [['short', 'Quick', '25 min'], ['normal', 'Usual', '45 min'], ['long', 'Long', '75 min']] as const) {
@@ -237,7 +238,8 @@ export class Lobby {
       e.dataset.k = k;
       pick.append(e);
     }
-    this.el.append(this.top, this.who, h('div', { class: 'foot' }, pick, this.go, this.hint));
+    this.other = h('button', { class: 'plain', craft: 'felt #e9d9b4 r=16 stitch=#c4aa7a depth=3', onclick: () => { sound('tap'); other(); } }, img('icon-screens'), 'Show a game that’s already going');
+    this.el.append(this.top, this.who, h('div', { class: 'foot' }, pick, this.go, this.hint, this.other));
     this.el.hidden = true;
     root.append(this.el);
   }
@@ -258,19 +260,58 @@ export class Lobby {
         ...Array.from({ length: Math.max(0, 8 - g.players.length) }, () => h('div', { class: 'mate empty' }, h('div', { class: 'gap' }))));
     }
     this.go.disabled = g.players.length < 2;
+    this.other.hidden = this.hint.hidden = false;
+    if (g.players.length) this.other.hidden = true; else this.hint.hidden = true;
     this.hint.textContent = g.players.length === 0 ? 'Two to eight can play.' : g.players.length === 1 ? `${g.players[0].name} is here. One more to start.` : `${g.players.length > 4 ? `${g.players.length} players` : list(g.players.map((p) => p.name))} are ready.${g.players.length < 8 ? ` Room for ${8 - g.players.length} more.` : ''}`;
   }
 }
 
-/** The first screen when there are games already open: pick one up again, or start afresh. */
+/** The first screen when there are games already open: pick one up again, or start afresh. Also where one board is shown on two screens. */
 export class Door {
   el = h('div', { id: 'door' });
+  private says = h('p', { class: 'says', role: 'alert' });
   constructor() { root.append(this.el); this.el.hidden = true; }
-  show(rooms: { code: string; names: string[]; playing: boolean }[], open: (code: string) => void, fresh: () => void) {
+  private sheet(...kids: (Node | null)[]) {
     this.el.hidden = false;
-    this.el.replaceChildren(h('div', { class: 'sheet', craft: 'linen #fbf0d8 r=26 stitch=#d98a5c depth=4' }, img('logo', 'logo', 'Tuppenny Town'), h('h2', {}, 'Games in town'),
-      h('div', { class: 'rooms' }, ...rooms.map((r) => h('button', { craft: 'wood #dcae74 r=16 depth=5', onclick: () => open(r.code) }, h('b', {}, r.names.length ? list(r.names) : 'An empty town'), h('span', {}, r.playing ? 'Carry on' : 'Waiting to start')))),
-      h('button', { class: 'big', craft: 'paint #c9502f r=20 stitch=#fff6e2 depth=6', onclick: fresh }, 'Start a new game')));
+    this.el.replaceChildren(h('div', { class: 'sheet', craft: 'linen #fbf0d8 r=26 stitch=#d98a5c depth=4' }, ...kids));
   }
+  private plain(text: string, act: () => void, icon?: string) { return h('button', { class: 'plain', craft: 'felt #e9d9b4 r=16 stitch=#c4aa7a depth=3', onclick: () => { sound('tap'); act(); } }, icon ? img(icon) : null, text); }
+  /** `here` is the town already on this screen. */
+  show(rooms: { code: string; names: string[]; playing: boolean }[], here: { code: string; invite: string } | null, open: (code: string) => void, fresh: () => void) {
+    const again = () => this.show(rooms, here, open, fresh);
+    this.sheet(img('logo', 'logo', 'Tuppenny Town'), h('h2', {}, here ? 'Around town' : 'Games in town'),
+      h('div', { class: 'rooms' }, ...rooms.filter((r) => r.code !== here?.code).map((r) => h('button', { craft: 'wood #dcae74 r=16 depth=5', onclick: () => open(r.code) }, h('b', {}, r.names.length ? list(r.names) : 'An empty town'), h('span', {}, r.playing ? 'Carry on' : 'Waiting to start')))),
+      here ? h('button', { class: 'big', craft: 'paint #3f8a5a r=20 stitch=#fff6e2 depth=6', onclick: () => { sound('tap'); this.hide(); } }, 'Back to the board') : null,
+      here ? this.plain('Show this board on another screen too', () => this.share(here.code, here.invite, again), 'icon-screens') : null,
+      this.plain('Show a board from another screen here', () => this.type(open, again), 'icon-screens'),
+      here ? this.plain('Start a new game', fresh) : h('button', { class: 'big', craft: 'paint #c9502f r=20 stitch=#fff6e2 depth=6', onclick: fresh }, 'Start a new game'));
+  }
+  /** How to get this same board up on a second tablet, laptop or television. */
+  share(code: string, invite: string, back: () => void) {
+    const way = `#${code}`;
+    this.sheet(h('h2', {}, 'The same board, twice'),
+      h('div', { class: 'join', craft: 'linen #fffaf0 r=20 stitch=#d98a5c depth=4' }, sampler(`${location.origin}/${way}${invite ? '&k=' + invite : ''}`),
+        h('div', { class: 'how' }, h('p', {}, 'Scan with another tablet'), h('p', { class: 'or' }, 'or on a laptop or TV, open'), h('p', { class: 'link' }, `${location.host}/`, h('b', {}, way)))),
+      h('p', { class: 'aside' }, 'It keeps up with the game by itself, and starts with its sound off.'), this.plain('Back', back));
+  }
+  /** Four letters, read off the other screen. */
+  type(open: (code: string) => void, back: () => void) {
+    const cells = h('div', { class: 'cells' }), box = h('input', { maxlength: '4', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Town code' });
+    const draw = () => cells.replaceChildren(...[0, 1, 2, 3].map((i) => h('i', { class: i === box.value.length ? 'next' : '', craft: 'linen #fffaf0 r=12 stitch=#d98a5c depth=2' }, box.value[i] ? img('abc-' + box.value[i]) : null)));
+    box.addEventListener('input', () => {
+      box.value = box.value.toUpperCase().replace(/[^ABCDEFGHJKMNPRSTUVWXYZ]/g, '');
+      this.says.textContent = '';
+      sound('tap');
+      draw();
+      if (box.value.length === 4) open(box.value);
+    });
+    this.says.textContent = '';
+    this.wrong = (why) => { this.says.textContent = why; box.value = ''; draw(); box.focus(); };
+    draw();
+    this.sheet(h('h2', {}, 'Which town?'), h('p', { class: 'aside' }, 'Type its four letters. The other screen shows them when you press the house, then “Show this board on another screen too”.'), h('label', { class: 'typed' }, cells, box), this.says, this.plain('Back', back));
+    box.focus();
+  }
+  /** Says why a typed code did not work, if one was being typed. */
+  wrong: (why: string) => void = () => {};
   hide() { this.el.hidden = true; }
 }
