@@ -3,18 +3,23 @@ import { SPOTS } from './track.ts';
 import type { Stage } from './stage.ts';
 
 type Point = { x: number; z: number };
-type Shot = Point & { close: number };
+type Shot = Point & { close: number; lift?: number };
 const wide = { x: 0, z: 0, close: 0 };
 const smooth = (n: number) => {
   const t = clamp(n, 0, 1);
   return t * t * (3 - 2 * t);
 };
 function mix(a: Shot, b: Shot, t: number): Shot {
-  return { x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), close: lerp(a.close, b.close, t) };
+  return { x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), close: lerp(a.close, b.close, t), lift: lerp(a.lift ?? 0, b.lift ?? 0, t) };
 }
 function destination(i: number): Shot {
   const s = SPOTS[i];
-  return mix({ ...s, close: 1 }, { ...s.plot, close: 1 }, 0.42);
+  // Look over a roof or postbox immediately in front of the label. Blend
+  // the extra elevation with the landing so passing the plot never tilts the shot.
+  const blocked = SPOTS.some(({ plot }) => Math.abs(plot.x - s.x) < 1.7 && plot.z > s.z + 1 && plot.z < s.z + 3.15);
+  const end = mix({ ...s, close: 1 }, { ...s.plot, close: 1 }, 0.42);
+  end.lift = blocked ? 15 : 0;
+  return end;
 }
 
 /** Shots run on the replay clock. Follow the road, never the vertical bounce. */

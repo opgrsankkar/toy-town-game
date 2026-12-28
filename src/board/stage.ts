@@ -229,9 +229,9 @@ export class Stage {
   }
 
   /** Reuse the fitted distance and lens shift. Only layout changes need the fit search. */
-  focus({ x, z, close }: { x: number; z: number; close: number }) {
+  focus({ x, z, close, lift = 0 }: { x: number; z: number; close: number; lift?: number }) {
     const c = this.camera, o = this.overview, w = innerWidth, h = innerHeight;
-    const e = lerp(this.elevation, 47, close) * Math.PI / 180;
+    const e = (lerp(this.elevation, 47, close) + lift) * Math.PI / 180;
     const span = 7.6 * h / Math.max(1, Math.min(this.frame.w, this.frame.h));
     const near = span / (2 * Math.tan(FOV * Math.PI / 360));
     const dist = o.dist * Math.pow(near / o.dist, close);
