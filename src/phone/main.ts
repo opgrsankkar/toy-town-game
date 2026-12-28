@@ -1,6 +1,6 @@
 import '@fontsource-variable/fredoka';
 import { LETTERS } from '../shared/letters.ts';
-import { walking, OFFERS, TRADE_MS, canBuild, canSwap, current, finishes, freePieces, improvable, owned, ownsDistrict, player, prizes, rentOf, sellPrice, sellable, worth, type Bundle, type Event, type Game } from '../shared/game.ts';
+import { inAir, walk, OFFERS, TRADE_MS, canBuild, canSwap, current, finishes, freePieces, improvable, owned, ownsDistrict, player, prizes, rentOf, sellPrice, sellable, worth, type Bundle, type Event, type Game } from '../shared/game.ts';
 import { DISTRICTS, PIECES, SPACES, districtOf, pieceOf, type PieceId } from '../shared/town.ts';
 import { CODE, type FromClient, type FromServer } from '../shared/wire.ts';
 import { startCraft, tablecloth } from '../ui/craft.ts';
@@ -157,10 +157,19 @@ const replay = new Replay(
       }
     } else if (e.t === 'move') {
       const to = SPACES[(e.from + e.steps) % SPACES.length];
-      if (!mine) setTimeout(() => news(`${nm(v, e.p)} is at ${to.name}`), walking(ms) - 150);
+      if (!mine) setTimeout(() => news(`${nm(v, e.p)} is at ${to.name}`), walk(e, ms).done - 300);
       else {
-        screen('walk:' + performance.now(), () => [h('div', { class: 'walk' }, img('piece-' + player(v, me!).piece, 'hero hop'), sash(e.how === 'gust' ? `Whoosh! ${e.steps} more` : `${e.steps} hops`, pieceOf(player(v, me!).piece).dark))]);
-        setTimeout(() => screen('there:' + to.id, () => [h('div', { class: 'walk' }, img((to.kind === 'shop' ? 'shop-' : 'spot-') + (to.kind === 'shop' ? to.id : to.kind), 'hero land'), sash(to.name, to.district ? DISTRICTS[to.district].dark : '#a8623a'), h('p', { class: 'story' }, to.story))]), walking(ms) - 200);
+        const w = walk(e, ms), hero = img('piece-' + player(v, me!).piece, 'hero' + (e.how === 'dash' ? ' hop' : '')), count = h('h2', { class: 'sum' }, '');
+        screen('walk:' + performance.now(), () => [h('div', { class: 'walk' }, hero, sash(e.how === 'gust' ? `Whoosh! ${e.steps} more` : e.how === 'dash' ? 'Off you go!' : `${e.steps} hops`, pieceOf(player(v, me!).piece).dark), count)]);
+        // Counting along with the board. Where it ends is a secret until you are there.
+        let at = w.breath;
+        if (e.how !== 'dash') w.hops.forEach((hop, k) => {
+          const air = Math.min(hop * 0.72, inAir(e.steps - 1 - k));
+          setTimeout(() => { hero.style.animation = 'none'; void hero.offsetWidth; hero.style.animation = `hopping ${air}ms`; }, at);
+          setTimeout(() => { count.textContent = String(k + 1); count.classList.remove('pop'); void count.offsetWidth; count.classList.add('pop'); buzz(k === e.steps - 1 ? 35 : 8); }, at + air);
+          at += hop;
+        });
+        setTimeout(() => screen('there:' + to.id, () => [h('div', { class: 'walk' }, img((to.kind === 'shop' ? 'shop-' : 'spot-') + (to.kind === 'shop' ? to.id : to.kind), 'hero land'), sash(to.name, to.district ? DISTRICTS[to.district].dark : '#a8623a'), h('p', { class: 'story' }, to.story))]), w.done + 50);
       }
     } else if (e.t === 'pay') {
       const place = e.i === undefined ? '' : SPACES[e.i].name;

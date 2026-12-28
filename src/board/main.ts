@@ -1,6 +1,6 @@
 import '@fontsource-variable/fredoka';
 import { LETTERS } from '../shared/letters.ts';
-import { current, walking, type Event, type Game } from '../shared/game.ts';
+import { current, walk, type Event, type Game } from '../shared/game.ts';
 import { SPACES, pieceOf } from '../shared/town.ts';
 import { lerp } from '../shared/rng.ts';
 import { CODE, type FromServer } from '../shared/wire.ts';
@@ -102,12 +102,18 @@ const replay = new Replay(
         setTimeout(() => { say(`${name(e.p, v)} rolled ${e.d[0] + e.d[1]}`, e.p); const s = stage.toScreen(new THREE.Vector3(town.green.x, 1.2, town.green.z - 1.0)); card.total(e.d[0] + e.d[1], s); }, ms * 0.62);
         break;
       }
-      case 'move':
+      case 'move': {
+        const w = walk(e, ms);
         if (e.how === 'dash') say(`Off goes ${name(e.p, v)}!`, e.p);
         if (e.how === 'gust') say(`Whoosh! ${name(e.p, v)} blows along ${e.steps}`, e.p);
-        actors.hop(e.p, e.from, e.steps, walking(ms), e.how, () => {});
-        setTimeout(() => say(SPACES[(e.from + e.steps) % SPACES.length].name, e.p), walking(ms) - 150);
+        // Counted out loud, one patch at a time. Errands go too fast to count.
+        actors.hop(e.p, e.from, w.breath, w.hops, e.how, (i, k) => {
+          const last = k === e.steps, s = SPOTS[i];
+          if (e.how !== 'dash') card.step(k, stage.toScreen(new THREE.Vector3(s.x, 1.9, s.z - 0.4)), last);
+          if (last) say(SPACES[i].name, e.p);
+        });
         break;
+      }
       case 'pay': {
         actors.pay(purse(e.from, e), purse(e.to, e), e.n, ms * 0.6);
         if (typeof e.from === 'number') tags.float(e.from, -e.n);
@@ -214,7 +220,8 @@ const loop = (now: number) => {
     still = false;
   }
   town.update(now / 1000, dt);
-  actors.update(dt);
+  // Pieces, dice and pennies keep real time even when the screen is slow, so they never fall behind the story.
+  actors.update(Math.min(0.25, raw));
   stage.render(now / 1000);
   stage.watch(raw);
   if (++n === 3) { document.body.dataset.ready = '1'; document.getElementById('wait')!.classList.add('bye'); }

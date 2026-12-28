@@ -127,6 +127,9 @@ body:not(.tall) .home { left: calc(var(--hoop-x, 50%) - 20.6rem); bottom: 1rem; 
 .passes { position: absolute; right: 0.7rem; bottom: 0.3rem; display: flex; } .passes img { width: 2.7rem; margin-left: -1.2rem; }
 
 .total { position: absolute; translate: -50% -50%; font-size: 5rem; line-height: 1; color: #c9502f; -webkit-text-stroke: 0.8rem var(--cream); paint-order: stroke fill; filter: drop-shadow(0 0.25rem 0.3rem rgb(40 20 10 / 0.45)); animation: total 2.2s forwards; }
+.step { position: absolute; translate: -50% -100%; font-size: 3.1rem; line-height: 1; color: #24110d; -webkit-text-stroke: 0.6rem var(--cream); paint-order: stroke fill; filter: drop-shadow(0 0.2rem 0.2rem rgb(40 20 10 / 0.4)); animation: step 1.1s forwards; }
+.step.last { font-size: 4.6rem; color: #b0401f; animation-duration: 1.3s; }
+@keyframes step { from { transform: translateY(0.8rem) scale(0.4); opacity: 0; } 14% { transform: translateY(-0.2rem) scale(1.12); opacity: 1; } 26%, 70% { transform: none; opacity: 1; } to { transform: translateY(-0.7rem); opacity: 0; } }
 @keyframes total { from { transform: scale(0.2) rotate(-18deg); opacity: 0; } 16% { transform: scale(1.2) rotate(5deg); opacity: 1; } 26%, 72% { transform: none; opacity: 1; } to { transform: translateY(-2rem) scale(0.8); opacity: 0; } }
 
 .over { width: calc(var(--w) * 1.06); padding: 1.2rem 1.8rem 1.6rem; display: grid; justify-items: center; }

@@ -194,6 +194,14 @@ export class Card {
     root.append(f);
     setTimeout(() => f.remove(), 2200);
   }
+  private counted: HTMLElement | null = null;
+  /** Counting the hops of a walk, above the piece. */
+  step(n: number, at: { x: number; y: number }, last: boolean) {
+    this.counted?.remove();
+    const f = (this.counted = h('b', { class: 'step' + (last ? ' last' : ''), style: `left:${at.x}px;top:${at.y}px` }, n));
+    root.append(f);
+    setTimeout(() => { f.remove(); if (this.counted === f) this.counted = null; }, last ? 1300 : 1100);
+  }
   over(g: Game, again: () => void) {
     const ph = g.phase;
     if (ph.k !== 'over') return;

@@ -433,11 +433,21 @@ export function act(g: Game, who: number, m: Intent, w: World): Event[] | null {
   }
 }
 
+const BREATH = 350, LOOK = 1500;
+/** How long each hop of a walk takes, in ms. Everybody counts along, and the last few come slower and slower. Errands and gusts of wind are quicker. */
+export const paces = (steps: number, how?: How) => Array.from({ length: steps }, (_, k) => { const left = steps - 1 - k; return how === 'dash' ? 150 : how === 'gust' ? 480 : left === 0 ? 1050 : left === 1 ? 850 : left === 2 ? 700 : 580; });
+/** The parts of a move shown in `ms`: a breath before it starts, each hop, and what is left for looking at where you have landed. */
+/** How much of a counted hop is spent in the air, in ms. The rest is standing still, wondering. */
+export const inAir = (left: number) => (left ? 430 : 640);
+export function walk(e: { steps: number; how?: How }, ms: number) {
+  const p = paces(e.steps, e.how), k = ms / (BREATH + p.reduce((a, b) => a + b, 0) + LOOK), hops = p.map((x) => x * k);
+  return { breath: BREATH * k, hops, done: BREATH * k + hops.reduce((a, b) => a + b, 0) };
+}
 /** How long each happening takes on the board, in ms: time to see it, then time for a child to read it. Phones wait this long before they ask for anything. */
 export function beat(e: Event): number {
   switch (e.t) {
     case 'roll': return 3000;
-    case 'move': return 1600 + e.steps * (e.how === 'dash' ? 140 : 320);
+    case 'move': return BREATH + paces(e.steps, e.how).reduce((a, b) => a + b, 0) + LOOK;
     case 'pay': return e.why === 'gate' ? 1700 : 2400;
     case 'sold': return 2400;
     case 'letter': return 5200;
@@ -458,8 +468,6 @@ export function beat(e: Event): number {
     default: return 0;
   }
 }
-/** The walking part of a move. What is left of it is for looking at where you have landed. */
-export const walking = (ms: number) => ms - Math.min(1200, ms * 0.35);
 export const beats = (list: Event[]) => list.reduce((a, e) => a + beat(e), 0);
 
 /** Everybody goes home with a prize, whoever won. */

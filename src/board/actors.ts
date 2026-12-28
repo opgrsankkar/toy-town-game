@@ -4,11 +4,12 @@ import { makePiece } from '../art/pieces.ts';
 import { makeDie, makePenny, faceUp } from '../art/tokens.ts';
 import type { Game, Player } from '../shared/game.ts';
 import { clamp, lerp } from '../shared/rng.ts';
+import { inAir } from '../shared/game.ts';
 import { SPACES, pieceOf } from '../shared/town.ts';
 import { change } from '../ui/dom.ts';
 import { sound } from '../ui/sound.ts';
 import type { Stage } from './stage.ts';
-import { SPOTS } from './track.ts';
+import { SPOTS, TILE_D, TILE_W } from './track.ts';
 import type { Town } from './town.ts';
 
 interface Standing { x: number; y: number; z: number; s: number }
@@ -163,40 +164,64 @@ export class Actors {
     this.burst(plot.group.position, 14, 1.3);
   }
 
-  hop(id: number, from: number, steps: number, ms: number, how: 'gust' | 'dash' | undefined, land: (space: number) => void) {
+  /** Walks a piece along the road, a hop at a time: up, over, down with a tap, and a moment's rest. `land` is told the patch and the count. */
+  hop(id: number, from: number, breath: number, hops: number[], how: 'gust' | 'dash' | undefined, land: (space: number, count: number) => void) {
     const p = this.pieces.get(id);
     if (!p) return;
     p.busy = true;
-    const each = (ms - 260) / steps;
-    let t = 0, k = 0, start = { ...p.now };
-    const spot = (n: number): Standing => { const s = SPOTS[(from + n) % SPACES.length]; return { x: s.x + (SPACES[(from + n) % SPACES.length].kind === 'post' ? -0.3 : 0), y: 0.2, z: s.z - 0.36, s: 0.86 }; };
-    let to = spot(1);
-    const gust = how === 'gust';
+    const steps = hops.length, gust = how === 'gust', N = SPACES.length;
+    const spot = (n: number): Standing => { const i = (from + n) % N, s = SPOTS[i]; return { x: s.x + (SPACES[i].kind === 'post' ? -0.3 : 0), y: 0.2, z: s.z - 0.36, s: 0.86 }; };
+    let k = 0, t = 0, down = false, wait = breath, start = { ...p.now }, to = spot(1);
     if (how) sound('whoosh');
+    // It crouches first, so everybody looks.
+    else p.sv = 4;
     this.jobs.push((dt) => {
-      t += (dt * 1000) / each;
-      while (t >= 1 && k < steps) {
-        t -= 1;
-        k++;
-        p.sv = 6.5;
-        sound('hop', k);
-        land((from + k) % SPACES.length);
-        start = { ...to };
-        to = spot(k + 1);
+      let ms = dt * 1000;
+      if (wait > 0) { wait -= ms; if (wait > 0) return false; ms = -wait; wait = 0; }
+      t += ms / hops[k];
+      // The first part of each hop is in the air; the rest is standing still, longer towards the end.
+      const last = k === steps - 1, air = how ? 1 : Math.min(0.72, inAir(steps - 1 - k) / hops[k]), u = clamp(t / air, 0, 1), e = u * u * (3 - 2 * u);
+      p.now = { x: lerp(start.x, to.x, e), z: lerp(start.z, to.z, e), y: lerp(start.y, to.y, e) + Math.sin(u * Math.PI) * (gust ? 1.5 : how ? 0.4 : last ? 1.35 : 0.95), s: lerp(start.s, to.s, e) };
+      p.body.rotation.z = (to.x < start.x ? 1 : -1) * Math.sin(u * Math.PI) * 0.13;
+      if (gust) p.g.rotation.y = (k + u) * 3.1416 * 2;
+      if (u >= 1 && !down) {
+        down = true;
+        p.sv = last ? 9 : 6;
+        if (last && !how) sound('land'); else sound('hop', k + 1);
+        if (last) this.burst(v(to.x, 0.2, to.z), 7, 0.75);
+        this.glow((from + k + 1) % N, last);
+        land((from + k + 1) % N, k + 1);
       }
-      if (k >= steps) {
-        p.now = { ...start };
-        p.to = { ...start };
-        p.body.rotation.z = 0;
-        p.g.rotation.y = 0;
-        p.busy = false;
-        return true;
-      }
-      const e = ease(clamp(t, 0, 1));
-      p.now = { x: lerp(start.x, to.x, e), z: lerp(start.z, to.z, e), y: 0.2 + Math.sin(t * Math.PI) * (gust ? 1.5 : how ? 0.4 : 0.85), s: lerp(start.s, to.s, e) };
-      p.body.rotation.z = (to.x < start.x ? 1 : -1) * Math.sin(t * Math.PI) * 0.16;
-      if (gust) p.g.rotation.y = (k + t) * 3.1416 * 2;
-      return false;
+      if (t < 1) return false;
+      const over = (t - 1) * hops[k];
+      down = false;
+      start = { ...to };
+      if (++k < steps) { t = over / hops[k]; to = spot(k + 1); return false; }
+      p.now = { ...start };
+      p.to = { ...start };
+      p.body.rotation.z = 0;
+      p.g.rotation.y = 0;
+      p.busy = false;
+      return true;
+    });
+  }
+  private lamps: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  /** A patch lights up warmly as it is stepped on, and fades. */
+  private glow(i: number, last: boolean) {
+    const s = SPOTS[i], m = this.lamps.pop() ?? new THREE.Mesh(new THREE.ShapeGeometry(shape([[-TILE_W / 2, -TILE_D / 2], [TILE_W / 2, -TILE_D / 2], [TILE_W / 2, TILE_D / 2], [-TILE_W / 2, TILE_D / 2]], 0.3)).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0, depthWrite: false }));
+    m.position.set(s.x, 0.29, s.z);
+    m.rotation.y = s.yaw;
+    m.renderOrder = 2;
+    this.root.add(m);
+    let t = 0;
+    this.jobs.push((dt) => {
+      t += dt / (last ? 1.5 : 0.75);
+      m.material.opacity = Math.max(0, 1 - t) * (last ? 0.62 : 0.42) * Math.min(1, t * 12);
+      m.scale.setScalar(last ? 1.03 + Math.sin(Math.min(1, t * 2) * Math.PI) * 0.06 : 1);
+      if (t < 1) return false;
+      this.root.remove(m);
+      this.lamps.push(m);
+      return true;
     });
   }
 
@@ -258,7 +283,10 @@ export class Actors {
 
   update(dt: number) {
     this.time += dt;
-    this.jobs = this.jobs.filter((j) => !j(dt));
+    // A job may start another, which must not be lost.
+    const now = this.jobs;
+    this.jobs = [];
+    this.jobs = [...now.filter((j) => !j(dt)), ...this.jobs];
     for (const p of this.pieces.values()) {
       if (!p.busy) {
         const k = 1 - Math.exp(-dt * 9), d = Math.hypot(p.to.x - p.now.x, p.to.z - p.now.z);
