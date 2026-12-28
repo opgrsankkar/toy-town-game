@@ -1,0 +1,193 @@
+import '@fontsource-variable/fredoka';
+import { LETTERS, current, type Event, type Game } from '../shared/game.ts';
+import { SPACES, pieceOf } from '../shared/town.ts';
+import { lerp } from '../shared/rng.ts';
+import { CODE, type FromServer } from '../shared/wire.ts';
+import { loadFonts } from '../art/lettering.ts';
+import { startCraft } from '../ui/craft.ts';
+import { h, img, stayAwake, store } from '../ui/dom.ts';
+import { Line } from '../ui/net.ts';
+import { Replay } from '../ui/replay.ts';
+import { isMuted, setMuted, sound } from '../ui/sound.ts';
+import { Actors } from './actors.ts';
+import { Banner, Card, Door, Lobby, Tags } from './hud.ts';
+import { Stage } from './stage.ts';
+import { Town } from './town.ts';
+import { SPOTS } from './track.ts';
+import * as THREE from 'three';
+
+await loadFonts();
+startCraft();
+stayAwake();
+const stage = new Stage(document.getElementById('town') as HTMLCanvasElement);
+const q = new URLSearchParams(location.search).get('q');
+if (q === 'high' || q === 'medium' || q === 'low') { stage.autoQuality = false; stage.setQuality(q); }
+const town = new Town(), actors = new Actors(stage, town);
+stage.scene.add(town.root, actors.root);
+
+const kept = store.get<string>('board') ?? '';
+let code = CODE.test(kept) ? kept : '', game: Game | null = null, online: number[] = [], invite = '', skew = 0, first = true;
+const tags = new Tags(), banner = new Banner(), card = new Card(), door = new Door();
+const lobby = new Lobby((len) => line.say({ t: 'start', len }));
+const lost = h('div', { id: 'lost', craft: 'felt #7d4a78 r=16 stitch=#fff6e2 depth=3' }, 'Finding the way back to town…');
+lost.hidden = true;
+const speaker = h('button', { class: 'round-btn mute', craft: 'paint #3f7f8c r=26 depth=5', 'aria-label': 'Sound', onclick: () => { setMuted(!isMuted()); paintMute(); sound('tap'); } });
+const home = h('button', { class: 'round-btn home', craft: 'paint #a8623a r=26 depth=5', 'aria-label': 'Other games', onclick: () => { sound('tap'); line.say({ t: 'rooms' }); } }, img('icon-home'));
+const paintMute = () => { speaker.querySelectorAll('img').forEach((i) => i.remove()); speaker.append(img(isMuted() ? 'icon-mute' : 'icon-sound')); };
+paintMute();
+document.getElementById('hud')!.append(speaker, home, lost);
+
+/* ---------- where things go on the screen ---------- */
+const frame = { x: 0, y: 0, w: innerWidth, h: innerHeight };
+let still = true;
+function layout() {
+  const W = innerWidth, H = innerHeight, tall = H > W, inLobby = !game || game.phase.k === 'lobby', n = game?.players.length ?? 0;
+  document.documentElement.style.fontSize = `${Math.max(12, Math.min(30, (Math.min(W, H) / 800) * 16, (Math.max(W, H) / 1180) * 16))}px`;
+  const rem = parseFloat(document.documentElement.style.fontSize);
+  document.body.classList.toggle('tall', tall);
+  document.body.classList.toggle('lobby', inLobby);
+  stage.elevation = tall ? 65 : 61;
+  if (inLobby) Object.assign(frame, tall ? { x: rem * 0.4, y: rem * 14.2, w: W - rem * 0.8, h: H - rem * 31 } : { x: rem * 28.4, y: rem * 0.6, w: W - rem * 29, h: H - rem * 1.2 });
+  else if (tall) Object.assign(frame, { x: rem * 0.3, y: rem * 12.5, w: W - rem * 0.6, h: H - rem * 29 });
+  else {
+    // Up to four tags fit in the corners the round hoop leaves free. More need a column each side.
+    const side = n > 4 ? rem * 11.4 : rem * 6.5;
+    Object.assign(frame, { x: side, y: rem * 0.3, w: W - side * 2, h: H - rem * 1.6 });
+  }
+}
+function placeCard() {
+  const a = stage.toScreen(new THREE.Vector3(0.1, 0, 0.75)), l = stage.toScreen(new THREE.Vector3(-4.75, 0, 0.6)), r = stage.toScreen(new THREE.Vector3(4.75, 0, 0.6));
+  card.el.style.cssText = `left:${a.x}px;top:${a.y}px;--w:${Math.max(250, r.x - l.x)}px`;
+  document.body.style.setProperty('--hoop-x', `${frame.x + frame.w / 2}px`);
+  document.body.style.setProperty('--hoop-b', `${(1 - stage.hoop().y1) * innerHeight}px`);
+}
+addEventListener('resize', () => { layout(); still = true; stage.resize(); });
+
+/* ---------- the story so far ---------- */
+const name = (id: number, g: Game) => g.players.find((p) => p.id === id)?.name ?? '';
+const colour = (id: number, g: Game) => { const p = g.players.find((x) => x.id === id); return p ? pieceOf(p.piece).dark : '#c9502f'; };
+const roundText = (g: Game) => (g.round ? `${Math.min(g.round, g.rounds)} of ${g.rounds}` : '');
+const purse = (p: number | 'town' | 'well', e: Extract<Event, { t: 'pay' }>) => {
+  if (typeof p === 'number') { const s = tags.spot(p); return stage.toWorld(s.x, s.y, 2.2); }
+  if (p === 'well') return new THREE.Vector3(SPOTS[20].plot.x, 0.9, SPOTS[20].plot.z);
+  if (e.why === 'gate') return new THREE.Vector3(SPOTS[0].plot.x, 0.8, SPOTS[0].plot.z);
+  if (e.i !== undefined) return new THREE.Vector3(SPOTS[e.i].plot.x, 0.5, SPOTS[e.i].plot.z);
+  return new THREE.Vector3(-0.35, 1.2, -1.2);
+};
+const replay = new Replay(
+  (e, ms, v) => {
+    const say = (t: string, id?: number) => banner.say(t, id === undefined ? undefined : colour(id, v), roundText(v));
+    if (e.t !== 'bid') { if (e.t !== 'pay' && e.t !== 'letter') card.hide(); }
+    switch (e.t) {
+      case 'start': actors.clearConfetti(); layout(); break;
+      case 'turn': say(`${name(e.p, v)}’s turn`, e.p); actors.turn(e.p); sound('turn'); break;
+      case 'roll': {
+        actors.turn(null);
+        say(`${name(e.p, v)} rolls…`, e.p);
+        actors.roll(e.d, ms * 0.68, tags.spot(e.p));
+        setTimeout(() => { say(`${name(e.p, v)} rolled ${e.d[0] + e.d[1]}`, e.p); const s = stage.toScreen(new THREE.Vector3(town.green.x, 1.2, town.green.z - 1.0)); card.total(e.d[0] + e.d[1], s); }, ms * 0.7);
+        break;
+      }
+      case 'move':
+        if (e.gust) say(`Whoosh! ${name(e.p, v)} blows along ${e.steps}`, e.p);
+        actors.hop(e.p, e.from, e.steps, ms, !!e.gust, () => {});
+        setTimeout(() => say(SPACES[(e.from + e.steps) % SPACES.length].name, e.p), ms - 200);
+        break;
+      case 'pay': {
+        actors.pay(purse(e.from, e), purse(e.to, e), e.n, ms);
+        if (typeof e.from === 'number') tags.float(e.from, -e.n);
+        if (typeof e.to === 'number') { const to = e.to; setTimeout(() => tags.float(to, e.n), ms * 0.75); }
+        if (e.why === 'rent') say(typeof e.to === 'number' ? `${name(e.from as number, v)} pays ${name(e.to, v)} ${e.n}` : `${name(e.from as number, v)} pays ${e.n}`, e.from as number);
+        else if (e.why === 'toll') say(`${name(e.from as number, v)} pays ${e.n} to cross`, e.from as number);
+        else if (e.why === 'well') say(`${name(e.to as number, v)} empties the well: ${e.n}!`, e.to as number);
+        else if (e.why === 'gate') say(`${name(e.to as number, v)} collects ${e.n} at the gate`, e.to as number);
+        break;
+      }
+      case 'sold': say(`${name(e.p, v)} owns ${SPACES[e.i].name}`, e.p); break;
+      case 'unsold': say(`Nobody wants ${SPACES[e.i].name} today`); sound('no'); break;
+      case 'auction': say(`Who wants ${SPACES[e.i].name}?`); sound('bell'); break;
+      case 'bid': sound('bid'); break;
+      case 'letter': { const l = LETTERS[e.id]; card.letter(name(e.p, v), l.text, l.n, colour(e.p, v)); sound('paper'); say('A letter!', e.p); break; }
+      case 'rest': say(`${name(e.p, v)} has a nice sit down`, e.p); break;
+      case 'debt': say(`${name(e.p, v)} can’t pay ${e.owes}`, e.p); sound('sad'); break;
+      case 'out': say(`${name(e.p, v)} has gone home`, e.p); sound('sad'); break;
+      case 'over': sound('win'); break;
+    }
+    // Shops go up and pieces change hands when the step has been seen, so draw just after it is applied.
+    queueMicrotask(() => { if (replay.view) { if (e.t === 'sold' || e.t === 'back') { const l = replay.view.lots[e.i]; actors.lot(e.i, l.owner, l.level, replay.view); } tags.show(replay.view, current(replay.view)?.id ?? null, online); } });
+  },
+  (g) => rest(g),
+);
+/** Nothing left to show: the board as it stands, and what it is waiting for. */
+function rest(g: Game) {
+  const inLobby = g.phase.k === 'lobby', me = inLobby || g.phase.k === 'over' ? null : current(g);
+  actors.sync(g, first);
+  first = false;
+  lobby.show(inLobby ? g : null, code, invite, (id) => !online.includes(id));
+  tags.show(inLobby ? null : g, me?.id ?? null, online);
+  layout();
+  const ph = g.phase;
+  actors.turn(ph.k === 'roll' ? me!.id : null);
+  if (ph.k !== 'over') actors.clearConfetti();
+  if (ph.k === 'roll') { card.hide(); banner.say(`${me!.name}’s turn`, colour(me!.id, g), roundText(g)); }
+  else if (ph.k === 'buy') { card.offer(me!.name, ph.i); banner.say(`${me!.name} is choosing`, colour(me!.id, g), roundText(g)); }
+  else if (ph.k === 'auction') { card.now = g; card.auction(g, () => Date.now() + skew); banner.say(ph.by === null ? 'Bid on your phones' : `${name(ph.by, g)} bids ${ph.bid}`, ph.by === null ? undefined : colour(ph.by, g), roundText(g)); }
+  else if (ph.k === 'debt') { card.debt(g); banner.say(`${name(ph.who, g)} must sell something`, colour(ph.who, g), roundText(g)); }
+  else if (ph.k === 'over') { card.over(g, () => line.say({ t: 'again' })); banner.say('What a day!', '#c9502f'); actors.confetti(); }
+  else { card.hide(); banner.say(''); }
+}
+
+/* ---------- talking to the server ---------- */
+function hear(m: FromServer) {
+  if (m.t === 'state') {
+    skew = m.now - Date.now();
+    if (m.code !== code) { first = true; replay.view = null; }
+    code = m.code;
+    game = m.game;
+    online = m.online;
+    store.set('board', code);
+    door.hide();
+    const old = replay.view;
+    if (!old || (old.phase.k === 'lobby') !== (game.phase.k === 'lobby')) { lobby.show(game.phase.k === 'lobby' ? game : null, code, invite, (id) => !online.includes(id)); tags.show(game.phase.k === 'lobby' ? null : old ?? game, null, online); layout(); }
+    if (m.events.length === 1 && m.events[0].t === 'bid' && !replay.busy) { sound('bid'); replay.jump(game); }
+    else replay.take(game, m.events);
+  } else if (m.t === 'gone') {
+    code = '';
+    store.set('board', null);
+    line.say({ t: 'rooms' });
+  } else if (m.t === 'rooms') {
+    const open = m.rooms.filter((r) => r.names.length);
+    if (!open.length && !game) return line.say({ t: 'open' });
+    door.show(open, (c) => { sound('tap'); if (c === code) door.hide(); else line.say({ t: 'board', room: c }); }, () => { sound('tap'); line.say({ t: 'open' }); });
+  } else if (m.t === 'no') banner.say(m.why);
+}
+const line = new Line(() => (code ? { t: 'board', room: code } : { t: 'rooms' }), hear, (up) => {
+  lost.hidden = up;
+  if (up && !invite) fetch('/invite').then((r) => (r.ok ? r.text() : '')).then((t) => { invite = t; if (game?.phase.k === 'lobby') lobby.show(game, code, invite, (id) => !online.includes(id)); }).catch(() => {});
+});
+
+/* ---------- the clockwork ---------- */
+layout();
+Object.assign(stage.frame, frame);
+stage.resize();
+let last = performance.now(), n = 0;
+const loop = (now: number) => {
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw);
+  last = now;
+  // The town slides to its new place when the game starts. It never zooms in and out by itself.
+  const f = stage.frame, k = still ? 1 : 1 - Math.exp(-dt * 5), far = Math.abs(f.x - frame.x) + Math.abs(f.y - frame.y) + Math.abs(f.w - frame.w) + Math.abs(f.h - frame.h);
+  if (far > 0.05 || still) {
+    for (const key of ['x', 'y', 'w', 'h'] as const) f[key] = far < 0.6 ? frame[key] : lerp(f[key], frame[key], k);
+    stage.place();
+    placeCard();
+    still = false;
+  }
+  town.update(now / 1000, dt);
+  actors.update(dt);
+  stage.render(now / 1000);
+  stage.watch(raw);
+  if (++n === 3) { document.body.dataset.ready = '1'; document.getElementById('wait')!.classList.add('bye'); }
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+Object.assign(window, { townInfo: () => ({ quality: stage.quality, triangles: stage.renderer.info.render.triangles, draws: stage.renderer.info.render.calls }) });

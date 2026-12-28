@@ -84,7 +84,7 @@ export class Stage {
   frame = { x: 0, y: 0, w: innerWidth, h: innerHeight };
   /** World radius that must stay inside the frame. */
   reach = 11.35;
-  elevation = 58;
+  elevation = 61;
   nudge = new THREE.Vector3();
   private rt!: THREE.WebGLRenderTarget;
   private ao: THREE.WebGLRenderTarget[] = [];
@@ -224,6 +224,11 @@ export class Stage {
     this.renderer.shadowMap.needsUpdate = true;
   }
 
+  /** Lower edge of the hoop on screen, from 0 at the top to 1. */
+  hoop() {
+    const u = this.mats.final.uniforms.uHoop.value as THREE.Vector4;
+    return { y1: 1 - (u.y - u.w) };
+  }
   toScreen(p: THREE.Vector3) {
     const v = p.clone().project(this.camera);
     return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * innerHeight };

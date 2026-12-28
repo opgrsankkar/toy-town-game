@@ -39,7 +39,7 @@ export class Room {
     return [...new Set([...this.peers].map((p) => p.seat).filter((s): s is number => s !== null))];
   }
   tell(p: Peer, events: Event[] = []) {
-    p.send({ t: 'state', code: this.code, game: this.game, online: this.online(), events, you: p.seat, now: Date.now() });
+    p.send({ t: 'state', code: this.code, game: { ...this.game, letters: [] }, online: this.online(), events, you: p.seat, now: Date.now() });
   }
   all(events: Event[] = []) {
     for (const p of this.peers) this.tell(p, events);
@@ -74,7 +74,7 @@ export class Town {
         r.tokens = new Map(Object.entries(s.tokens));
         r.touched = s.touched;
         // An auction that was running when the server stopped gets its time back.
-        if (r.game.phase.k === 'auction') r.game.phase.ends = Date.now() + 15000;
+        if (r.game.phase.k === 'auction') r.game.phase.ends = Math.max(r.game.phase.ends, Date.now() + 15000);
         for (const p of r.game.players) r.gone.set(p.id, Date.now());
         this.rooms.set(r.code, r);
       } catch (e) {

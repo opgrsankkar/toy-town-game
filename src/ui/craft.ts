@@ -24,7 +24,7 @@ uniform vec2 size;      // of the element, css px
 uniform float dpr, radius, depth, seed, layer, pad, press;
 uniform int stuff;
 uniform vec3 col, thread;
-uniform float hasThread;
+uniform float hasThread, mean;
 out vec4 o;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
@@ -61,9 +61,10 @@ void main(){
   vec4 outc = vec4(0.);
   // Shadow on whatever it lies on.
   float lift = mix(1.0, 0.45, press);
-  float sd = box(p + vec2(-2.0*lift, depth + 5.0*lift), size*0.5 - 3.0, max(4.0, radius));
+  vec2 fall = p + vec2(-2.0*lift, depth + 5.0*lift);
+  float sd = stuff==5 ? shape(fall) + 5.0 : box(fall, size*0.5 - 3.0, max(4.0, radius));
   float sh = stuff==6 ? 0.0 : 0.42*(1.0-smoothstep(-9.0, 10.0*lift+1.0, sd));
-  float contact = 0.30*(1.0-smoothstep(-2.0, 3.5, box(p+vec2(0., depth), size*0.5, max(4.0,radius))));
+  float contact = 0.30*(1.0-smoothstep(-2.0, 3.5, stuff==5 ? shape(p) : box(p+vec2(0., depth), size*0.5, max(4.0,radius))));
   if (stuff==6) contact = 0.0;
   outc = vec4(lin(vec3(0.16,0.10,0.10))*(1.-(1.-sh)*(1.-contact)), 1.-(1.-sh)*(1.-contact));
   // The side of the block, seen below the face.
@@ -75,8 +76,7 @@ void main(){
     float body = min(under, shape(p + vec2(0., (depth+sink)*0.5)));
     float ca = 1.-smoothstep(-aa, aa, body);
     vec4 g = texture(tex, vec3(p*vec2(1./300.,1./130.)+seed, layer));
-    vec3 side = lin(col)*0.42*(0.75+g.b*0.4);
-    if (stuff==0) side = lin(col)*0.5*(0.7+g.b*0.5);
+    vec3 side = lin(col)*(stuff==0||stuff==3 ? 0.5 : 0.42)*(0.75+g.b*0.4);
     outc = mix(outc, vec4(side,1.), ca);
   }
   float cover = 1.-smoothstep(-aa, aa, d);
@@ -86,12 +86,13 @@ void main(){
     float bw = stuff==0 ? 7.0 : stuff==1||stuff==2 ? 5.5 : stuff==3 ? 1.6 : stuff==6 ? 9.0 : 3.0;
     float t = clamp(-d/bw, 0., 1.), slope = 1.-t; slope *= slope;
     float dir = stuff==6 ? -1.0 : 1.0;
-    float scale = stuff==0 ? 1./150. : stuff==3 ? 1./170. : stuff==4 ? 1./95. : stuff==5 ? 1./110. : 1./260.;
+    float scale = stuff==0 ? 1./150. : stuff==3 ? 1./105. : stuff==4 ? 1./95. : stuff==5 ? 1./110. : 1./260.;
     vec2 uv = pt*scale + seed;
     if (stuff==5) uv = uv.yx;
     vec4 g = texture(tex, vec3(uv, layer));
-    float tone = g.b*1.5;
-    vec2 gn = (g.rg*2.-1.)*(stuff==1 ? 0.45 : stuff==3 ? 0.6 : 1.0);
+    // Evened out, so a dye looks the same on every cloth.
+    float tone = 0.95*(1.0 + (g.b*1.5/mean - 1.0)*(stuff==3 ? 0.42 : stuff==1||stuff==2||stuff==6 ? 0.8 : 0.9));
+    vec2 gn = (g.rg*2.-1.)*(stuff==1 ? 0.45 : stuff==3 ? 0.42 : 1.0);
     vec3 nrm = normalize(vec3(gr*slope*1.5*dir + gn, 1.0));
     vec3 base = lin(col)*mix(1.0, tone, stuff==1 ? 0.42 : 1.0);
     if (stuff==1) {
@@ -126,6 +127,8 @@ void main(){
   o = vec4(pow(rgb, vec3(1./2.2))*outc.a, outc.a);
 }`;
 
+const means: number[] = [];
+const average = (px: Uint8Array) => { let a = 0; for (let i = 2; i < px.length; i += 64) a += px[i]; return (a / (px.length / 64) / 255) * 1.5; };
 let gl: WebGL2RenderingContext | null = null;
 let sheet: HTMLCanvasElement;
 let U: Record<string, WebGLUniformLocation | null> = {};
@@ -154,10 +157,14 @@ function start() {
   const a = gl.getAttribLocation(p, 'a');
   gl.enableVertexAttribArray(a);
   gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-  U = Object.fromEntries(['size', 'dpr', 'radius', 'depth', 'seed', 'layer', 'pad', 'press', 'stuff', 'col', 'thread', 'hasThread'].map((n) => [n, gl!.getUniformLocation(p, n)]));
+  U = Object.fromEntries(['size', 'dpr', 'radius', 'depth', 'seed', 'layer', 'pad', 'press', 'stuff', 'col', 'thread', 'hasThread', 'mean'].map((n) => [n, gl!.getUniformLocation(p, n)]));
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture());
   gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, N, N, CLOTHS.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  CLOTHS.forEach((c, i) => gl!.texSubImage3D(gl!.TEXTURE_2D_ARRAY, 0, 0, 0, i, N, N, 1, gl!.RGBA, gl!.UNSIGNED_BYTE, packed(c)));
+  CLOTHS.forEach((c, i) => {
+    const px = packed(c);
+    means[i] = average(px);
+    gl!.texSubImage3D(gl!.TEXTURE_2D_ARRAY, 0, 0, 0, i, N, N, 1, gl!.RGBA, gl!.UNSIGNED_BYTE, px);
+  });
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   sheet.addEventListener('webglcontextlost', () => { gl = null; });
@@ -220,6 +227,7 @@ function paint(el: HTMLElement) {
   gl.uniform1f(U.seed, b.seed);
   gl.uniform1f(U.pad, PAD);
   gl.uniform1f(U.layer, LAYER[o.stuff]);
+  gl.uniform1f(U.mean, means[LAYER[o.stuff]]);
   gl.uniform1i(U.stuff, STUFF.indexOf(o.stuff));
   gl.uniform3f(U.col, c[0], c[1], c[2]);
   gl.uniform3f(U.thread, ...hex(o.stitch ?? '#ffffff'));
@@ -232,20 +240,43 @@ function paint(el: HTMLElement) {
   el.style.setProperty('--sink', `${o.depth * down * 0.75}px`);
 }
 
-/** A tile of cloth as a picture, for the page behind everything. */
-export function clothTile(color: string, kind: Cloth = 'linen', px = 256): string {
-  const src = packed(kind), cv = document.createElement('canvas');
-  cv.width = cv.height = N;
-  const x = cv.getContext('2d')!, d = x.createImageData(N, N), [r, g, b] = hex(color);
+/** The patchwork cloth the town stands on, as a picture for the page behind everything. `px` is one patch. */
+export function tablecloth(px = 190): string {
+  const src = packed('linen'), m = average(src), d = Math.min(3, devicePixelRatio || 1), S = Math.round(px * d), P = Math.round(S / Math.max(1, Math.round(px / 95)));
+  const weave = document.createElement('canvas'), w = document.createElement('canvas');
+  weave.width = weave.height = N;
+  const x = weave.getContext('2d')!, im = x.createImageData(N, N);
   for (let i = 0; i < N * N; i++) {
-    const nx = src[i * 4] / 127.5 - 1, ny = src[i * 4 + 1] / 127.5 - 1, l = (0.72 - nx * 0.28 + ny * 0.42) * Math.pow((src[i * 4 + 2] / 255) * 1.5, 0.45) * 1.32;
-    d.data.set([Math.min(255, r * l * 255), Math.min(255, g * l * 255), Math.min(255, b * l * 255), 255], i * 4);
+    const nx = src[i * 4] / 127.5 - 1, ny = src[i * 4 + 1] / 127.5 - 1, l = (0.97 - nx * 0.1 + ny * 0.14) * (1 + (((src[i * 4 + 2] / 255) * 1.5) / m - 1) * 0.2);
+    im.data.set([l * 245, l * 245, l * 245, 255], i * 4);
   }
-  x.putImageData(d, 0, 0);
-  const out = document.createElement('canvas');
-  out.width = out.height = px;
-  out.getContext('2d')!.drawImage(cv, 0, 0, px, px);
-  return `url(${out.toDataURL('image/png')})`;
+  x.putImageData(im, 0, 0);
+  w.width = w.height = P;
+  const wc = w.getContext('2d')!;
+  wc.imageSmoothingQuality = 'high';
+  wc.drawImage(weave, 0, 0, P, P);
+  const out = document.createElement('canvas'), c = out.getContext('2d')!;
+  out.width = out.height = S * 2;
+  ['#a3c4bf', '#b0cec5', '#b4d1c9', '#9dbfbc'].forEach((col, i) => { c.fillStyle = col; c.fillRect((i % 2) * S, Math.floor(i / 2) * S, S, S); });
+  c.globalCompositeOperation = 'multiply';
+  c.fillStyle = c.createPattern(w, 'repeat')!;
+  c.fillRect(0, 0, S * 2, S * 2);
+  c.globalCompositeOperation = 'source-over';
+  c.lineCap = 'round';
+  const seam = (v: number, down: boolean) => {
+    const g = down ? c.createLinearGradient(v - 9 * d, 0, v + 9 * d, 0) : c.createLinearGradient(0, v - 9 * d, 0, v + 9 * d);
+    g.addColorStop(0, 'rgb(40 80 80 / 0)'); g.addColorStop(0.5, 'rgb(40 80 80 / .3)'); g.addColorStop(0.56, 'rgb(255 255 255 / .2)'); g.addColorStop(1, 'rgb(255 255 255 / 0)');
+    c.fillStyle = g;
+    if (down) c.fillRect(v - 9 * d, 0, 18 * d, S * 2); else c.fillRect(0, v - 9 * d, S * 2, 18 * d);
+    const n = Math.round((S * 2) / (13 * d)), step = (S * 2) / n, at = v + 5 * d;
+    for (const [o, col, wd] of [[1.1 * d, 'rgb(50 80 80 / .35)', 2.6 * d], [0, '#fbf3de', 2.2 * d]] as const) for (let i = 0; i < n; i++) {
+      c.strokeStyle = col; c.lineWidth = wd; c.beginPath();
+      if (down) { c.moveTo(at + o * 0.5, i * step + 2 * d + o); c.lineTo(at + o * 0.5, i * step + 9 * d + o); } else { c.moveTo(i * step + 2 * d, at + o); c.lineTo(i * step + 9 * d, at + o); }
+      c.stroke();
+    }
+  };
+  seam(S, true); seam(S, false);
+  return `url(${out.toDataURL('image/webp', 0.92)}) 50% 0 / ${px * 2}px`;
 }
 
 export function startCraft(root: HTMLElement = document.body) {

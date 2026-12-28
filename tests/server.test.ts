@@ -45,7 +45,7 @@ async function client(port: number, cookie: string) {
 
 test('nothing is served without the passphrase', async () => {
   const { app, url, cookie, port } = await open();
-  for (const p of ['/', '/play', '/assets/a.js', '/healthz', '/nope', '/ws']) {
+  for (const p of ['/', '/play', '/assets/a.js', '/healthz', '/invite', '/nope', '/ws']) {
     const r = await fetch(url + p), body = await r.text();
     assert.equal(r.status, 401, p);
     assert.ok(!/BOARD|PHONE/.test(body) && !body.includes(KEY));
@@ -55,6 +55,10 @@ test('nothing is served without the passphrase', async () => {
   assert.equal(await (await fetch(url + '/play', { headers: { cookie } })).text(), 'PHONE');
   assert.equal((await fetch(url + '/healthz', { headers: { authorization: 'Bearer ' + KEY } })).status, 200);
   assert.ok(!cookie.includes(KEY), 'the cookie must not hold the passphrase');
+  // The word in the QR code lets a phone in, but isn't the passphrase.
+  const invite = await (await fetch(url + '/invite', { headers: { cookie } })).text();
+  assert.ok(invite.length >= 20 && !invite.includes(KEY));
+  assert.equal((await fetch(url + '/door', { method: 'POST', body: invite })).status, 204);
   for (const headers of [{}, { cookie: 'tuppenny=guess' }, { cookie, origin: 'https://elsewhere.example' }]) {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers });
     await new Promise<void>((r, j) => { ws.on('open', () => j(new Error('let in'))); ws.on('error', () => r()); });

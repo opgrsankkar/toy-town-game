@@ -13,8 +13,20 @@ export function embroider(src: HTMLCanvasElement, slant = 0.9, thread = 5.2, puf
   soft.width = w;
   soft.height = h;
   const sc = soft.getContext('2d', { willReadFrequently: true })!;
-  sc.filter = `blur(${puff}px)`;
-  sc.drawImage(src, 0, 0);
+  if ('filter' in sc) {
+    sc.filter = `blur(${puff}px)`;
+    sc.drawImage(src, 0, 0);
+  } else {
+    // Older Safari has no canvas filters: shrinking and stretching the picture softens it much the same.
+    const small = document.createElement('canvas'), k = Math.max(2, puff * 0.9);
+    small.width = Math.ceil(w / k);
+    small.height = Math.ceil(h / k);
+    const mc = small.getContext('2d')!;
+    mc.imageSmoothingQuality = 'high';
+    mc.drawImage(src, 0, 0, small.width, small.height);
+    (sc as CanvasRenderingContext2D).imageSmoothingQuality = 'high';
+    (sc as CanvasRenderingContext2D).drawImage(small, 0, 0, w, h);
+  }
   const a = cx.getImageData(0, 0, w, h), b = sc.getImageData(0, 0, w, h).data, d = a.data, H = new Float32Array(w * h);
   const cs = Math.cos(slant), sn = Math.sin(slant);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -51,7 +63,7 @@ export class LabelAtlas {
   readonly ch = 272;
   private cols = 4;
   private rows: number;
-  constructor(labels: { text: string; small?: string; color: string; draw?: (c: CanvasRenderingContext2D, w: number, h: number) => void }[]) {
+  constructor(labels: { lines: string[]; big?: number; color: string; draw?: (c: CanvasRenderingContext2D, w: number, h: number) => void }[]) {
     this.rows = Math.ceil(labels.length / this.cols);
     this.canvas.width = this.cw * this.cols;
     this.canvas.height = this.ch * this.rows;
@@ -63,19 +75,26 @@ export class LabelAtlas {
       c.translate(x, y);
       if (l.draw) l.draw(c, this.cw, this.ch);
       else {
-        let size = 172;
         c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        do c.font = `700 ${(size -= 4)}px ${FONT}`;
-        while (c.measureText(l.text).width > this.cw - 36);
+        c.textBaseline = 'alphabetic';
         c.fillStyle = l.color;
-        c.fillText(l.text, this.cw / 2, this.ch - 96);
-        if (l.small) {
-          size = 78;
-          do c.font = `600 ${(size -= 2)}px ${FONT}`;
-          while (c.measureText(l.small).width > this.cw - 44);
-          c.fillText(l.small, this.cw / 2, 48);
-        }
+        // As large as each line can be: the big line first, the other in what is left.
+        const n = l.lines.length, most = n === 1 ? [150] : l.lines.map((_, k) => (l.big === 2 ? 128 : l.big === k ? 142 : 108));
+        const sizes = l.lines.map((t, k) => {
+          let size = most[k] + 2;
+          do c.font = `700 ${(size -= 2)}px ${FONT}`;
+          while (c.measureText(t).width > this.cw - 30);
+          return size;
+        });
+        // Letters are about 0.72 of their size tall, and tails hang a little below.
+        const tall = sizes.map((z) => z * 0.72), gap = 26, all = tall.reduce((a, z) => a + z, 0) + gap * (n - 1);
+        let base = (this.ch - all) / 2 - 3;
+        l.lines.forEach((t, k) => {
+          base += tall[k];
+          c.font = `700 ${sizes[k]}px ${FONT}`;
+          c.fillText(t, this.cw / 2, base);
+          base += gap;
+        });
       }
       c.restore();
     });

@@ -1,0 +1,251 @@
+import QRCode from 'qrcode';
+import { owned, sellPrice, worth, type Game, type Length } from '../shared/game.ts';
+import { DISTRICTS, SPACES, pieceOf } from '../shared/town.ts';
+import { h, img } from '../ui/dom.ts';
+import { sound } from '../ui/sound.ts';
+import { thread, unpick } from '../ui/thread.ts';
+
+const root = document.getElementById('hud')!;
+const list = (a: string[]) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+
+/* ---------- who has what ---------- */
+interface Tag { el: HTMLElement; money: HTMLElement; shops: HTMLElement; n: number; note: HTMLElement }
+export class Tags {
+  private tags = new Map<number, Tag>();
+  private a = h('div', { class: 'tags a' });
+  private b = h('div', { class: 'tags b' });
+  private key = '';
+  constructor() { root.append(this.a, this.b); }
+  show(g: Game | null, turn: number | null, online: number[]) {
+    const key = g ? g.players.map((p) => p.id + p.piece + p.name).join('|') : '';
+    if (key !== this.key) {
+      this.key = key;
+      this.tags.clear();
+      this.a.replaceChildren();
+      this.b.replaceChildren();
+      const half = Math.ceil((g?.players.length ?? 0) / 2);
+      document.body.dataset.crowd = String(Math.max(half, 1));
+      g?.players.forEach((p, i) => {
+        const c = pieceOf(p.piece), money = h('b', { class: 'n' }), shops = h('div', { class: 'shops' }), note = h('span', { class: 'note' });
+        const el = h('div', { class: 'tag', craft: `felt ${c.color} r=22 stitch=#fff6e2 depth=4` },
+          h('div', { class: 'slip', craft: 'linen #fbf0d8 r=13' }, h('span', { class: 'name', style: p.name.length > 8 ? `font-size:${(1.22 * 8.4) / p.name.length}rem` : '' }, p.name), h('div', { class: 'cash' }, img('penny-any'), money)),
+          img('piece-' + p.piece, 'who'), shops, note);
+        (i < half ? this.a : this.b).append(el);
+        this.tags.set(p.id, { el, money, shops, n: -1, note });
+      });
+    }
+    g?.players.forEach((p) => {
+      const t = this.tags.get(p.id)!;
+      t.el.classList.toggle('on', p.id === turn);
+      t.el.classList.toggle('out', p.out);
+      t.el.classList.toggle('away', !p.out && !online.includes(p.id));
+      t.note.textContent = p.out ? 'gone home' : !online.includes(p.id) ? 'phone asleep' : '';
+      if (t.n !== p.money) {
+        if (t.n >= 0) { t.money.classList.remove('up', 'down'); void t.money.offsetWidth; t.money.classList.add(p.money > t.n ? 'up' : 'down'); }
+        t.n = p.money;
+        t.money.textContent = String(p.money);
+      }
+      const mine = owned(g, p.id), k = mine.join();
+      if (t.shops.dataset.k !== k) {
+        t.shops.dataset.k = k;
+        t.shops.replaceChildren(...mine.map((i) => img('button-' + SPACES[i].district, '', DISTRICTS[SPACES[i].district!].name)));
+      }
+    });
+  }
+  /** Middle of a player's tag, in screen pixels. */
+  spot(id: number) {
+    const r = this.tags.get(id)?.el.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: innerWidth / 2, y: innerHeight };
+  }
+  /** "+3" or "-3" floats off a tag. */
+  float(id: number, n: number) {
+    const t = this.tags.get(id);
+    if (!t) return;
+    const f = h('i', { class: 'float ' + (n > 0 ? 'plus' : 'minus') }, (n > 0 ? '+' : '−') + Math.abs(n));
+    t.el.append(f);
+    setTimeout(() => f.remove(), 1300);
+  }
+}
+
+/* ---------- the ribbon under the hoop ---------- */
+export class Banner {
+  private words = h('span', { class: 'words' });
+  private count = h('span', { class: 'round' });
+  private el = h('div', { class: 'banner hide', craft: 'ribbon #c9502f stitch=#fbe3b8' }, this.words, this.count);
+  private last = '';
+  constructor() { root.append(this.el); }
+  say(text: string, color = '#c9502f', round = '') {
+    this.el.classList.toggle('hide', !text);
+    this.count.textContent = round;
+    this.count.hidden = !round;
+    this.el.dataset.craft = `ribbon ${color} stitch=#fbe3b8`;
+    if (text === this.last) return;
+    this.last = text;
+    this.words.textContent = text;
+    this.words.classList.remove('pop');
+    void this.words.offsetWidth;
+    this.words.classList.add('pop');
+  }
+}
+
+/* ---------- the card in the middle of town ---------- */
+export class Card {
+  el = h('div', { id: 'card' });
+  private key = '';
+  private tick = 0;
+  constructor() { root.append(this.el); }
+  hide() {
+    if (!this.key) return;
+    this.key = '';
+    cancelAnimationFrame(this.tick);
+    const old = this.el.firstElementChild;
+    old?.classList.add('bye');
+    setTimeout(() => old?.remove(), 240);
+  }
+  private put(key: string, make: () => HTMLElement) {
+    if (this.key === key) return false;
+    this.key = key;
+    cancelAnimationFrame(this.tick);
+    this.el.replaceChildren(make());
+    return true;
+  }
+  offer(name: string, i: number) {
+    const s = SPACES[i], d = DISTRICTS[s.district!];
+    this.put('offer' + i + name, () => h('div', { class: 'sheet offer', craft: `linen #fbf0d8 r=22 stitch=${d.color} depth=3` },
+      img('shop-' + s.id, 'shop'),
+      h('div', { class: 'about' }, h('span', { class: 'dist', style: `color:${d.dark}` }, d.name), h('h2', {}, s.name), h('p', {}, `${name} can buy it for`), h('div', { class: 'price' }, img('penny-any'), h('b', {}, s.price)))));
+  }
+  auction(g: Game, clock: () => number) {
+    const ph = g.phase;
+    if (ph.k !== 'auction') return;
+    const s = SPACES[ph.i], d = DISTRICTS[s.district!];
+    const fresh = this.put('auction' + ph.i + g.round + g.turn, () => h('div', { class: 'sheet auction', craft: 'linen #fbf0d8 r=22 depth=3' },
+      thread(), img('shop-' + s.id, 'shop'),
+      h('div', { class: 'about' }, h('span', { class: 'dist', style: `color:${d.dark}` }, 'Who wants it?'), h('h2', {}, s.name),
+        h('div', { class: 'bid' }, h('div', { class: 'coin' }, img('penny-blank'), h('b', {}, '')), h('span', { class: 'by' }))),
+      h('div', { class: 'faces' })));
+    const el = this.el.firstElementChild as HTMLElement, by = ph.by === null ? null : g.players.find((p) => p.id === ph.by)!;
+    const coin = el.querySelector('.coin')!, num = coin.querySelector('b')!;
+    if (num.textContent !== String(ph.bid || '')) {
+      num.textContent = ph.bid ? String(ph.bid) : '';
+      coin.classList.remove('bump');
+      void (coin as HTMLElement).offsetWidth;
+      coin.classList.add('bump');
+    }
+    coin.classList.toggle('none', !ph.bid);
+    el.querySelector('.by')!.textContent = by ? by.name : 'No bids yet';
+    el.querySelector('.faces')!.replaceChildren(...g.players.filter((p) => !p.out).map((p) => h('span', { class: 'face' + (ph.folded.includes(p.id) && ph.by !== p.id ? ' folded' : '') + (ph.by === p.id ? ' lead' : '') }, img('piece-' + p.piece))));
+    if (fresh) {
+      let said = 9;
+      const run = () => {
+        const p = (this.now ?? g).phase;
+        if (p.k === 'auction') {
+          const left = Math.max(0, p.ends - clock());
+          unpick(el, left / 9000);
+          const s2 = Math.ceil(left / 1000);
+          if (s2 < said && s2 <= 3 && s2 > 0) sound('tap');
+          said = s2;
+        }
+        this.tick = requestAnimationFrame(run);
+      };
+      run();
+    }
+  }
+  now: Game | null = null;
+  letter(name: string, text: string, n: number, color: string) {
+    this.put('letter' + text + name, () => h('div', { class: 'post' }, img('letter', 'env'),
+      h('div', { class: 'sheet note', craft: 'paper #fffaf0 r=8 depth=1' }, h('p', { class: 'to', style: `color:${color}` }, `Dear ${name},`), h('p', { class: 'text' }, text), h('div', { class: 'price' }, img('penny-any'), h('b', {}, (n > 0 ? '+' : '−') + Math.abs(n))))));
+  }
+  debt(g: Game) {
+    const ph = g.phase;
+    if (ph.k !== 'debt') return;
+    const p = g.players.find((q) => q.id === ph.who)!;
+    this.put('debt' + ph.who + p.money, () => h('div', { class: 'sheet offer', craft: 'linen #fbf0d8 r=22 stitch=#c2324a depth=3' }, img('piece-' + p.piece, 'shop'),
+      h('div', { class: 'about' }, h('span', { class: 'dist', style: 'color:#a5283c' }, 'Oh dear'), h('h2', {}, `${p.name} owes ${ph.owes}`), h('p', {}, `They have ${p.money}, so they’re choosing a place to sell.`))));
+    void sellPrice;
+  }
+  total(n: number, at: { x: number; y: number }) {
+    const f = h('b', { class: 'total', style: `left:${at.x}px;top:${at.y}px` }, n);
+    root.append(f);
+    setTimeout(() => f.remove(), 1500);
+  }
+  over(g: Game, again: () => void) {
+    const ph = g.phase;
+    if (ph.k !== 'over') return;
+    const best = g.players.find((p) => p.id === ph.rank[0])!;
+    this.put('over' + g.round, () => h('div', { class: 'sheet over', craft: 'linen #fbf0d8 r=26 stitch=#d98a5c depth=4' },
+      h('div', { class: 'win' }, img('icon-crown', 'crown'), img('piece-' + best.piece, 'champ')),
+      h('h2', {}, `${best.name} wins!`),
+      h('ol', {}, ...ph.rank.map((id, i) => { const p = g.players.find((q) => q.id === id)!; return h('li', {}, h('span', { class: 'pos' }, i + 1), img('piece-' + p.piece), h('span', { class: 'name' }, p.name), h('span', { class: 'worth' }, p.out ? 'gone home' : worth(g, id)), !p.out && img('penny-any')); })),
+      h('button', { craft: 'paint #3f8a5a r=20 stitch=#fff6e2', class: 'big', onclick: again }, 'Play again')));
+  }
+}
+/* ---------- before the game ---------- */
+/** The code as a cross-stitch sampler. */
+function sampler(text: string) {
+  const q = QRCode.create(text, { errorCorrectionLevel: 'M' }).modules, n = q.size, u = 10, c = h('canvas', { class: 'qr', width: (n + 4) * u, height: (n + 4) * u }), x = c.getContext('2d')!;
+  x.fillStyle = '#fffaf0';
+  x.fillRect(0, 0, c.width, c.height);
+  const eye = (a: number, b: number) => (a < 7 && b < 7) || (a >= n - 7 && b < 7) || (a < 7 && b >= n - 7);
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (q.get(b, a)) {
+    x.fillStyle = eye(a, b) ? '#7c2f1f' : '#3a2420';
+    x.beginPath();
+    x.roundRect((a + 2) * u - (eye(a, b) ? 0.4 : -0.2), (b + 2) * u - (eye(a, b) ? 0.4 : -0.2), eye(a, b) ? u + 0.8 : u - 0.4, eye(a, b) ? u + 0.8 : u - 0.4, eye(a, b) ? 1 : 2.6);
+    x.fill();
+  }
+  return c;
+}
+export class Lobby {
+  el = h('div', { id: 'lobby' });
+  private who = h('div', { class: 'joined' });
+  private go: HTMLButtonElement;
+  private hint = h('p', { class: 'hint' });
+  private len: Length = 'normal';
+  private key = '';
+  private top = h('div', { class: 'crest' });
+  constructor(start: (l: Length) => void) {
+    this.go = h('button', { class: 'big go', craft: 'paint #3f8a5a r=22 stitch=#fff6e2 depth=7', onclick: () => { sound('turn'); start(this.len); } }, 'Start the game');
+    const pick = h('div', { class: 'lengths', role: 'radiogroup', 'aria-label': 'How long' });
+    for (const [k, a, b] of [['short', 'Quick', '25 min'], ['normal', 'Usual', '45 min'], ['long', 'Long', '75 min']] as const) {
+      const on = () => k === this.len;
+      const e = h('button', { craft: `felt ${on() ? '#f0b540' : '#e9d9b4'} r=14 stitch=${on() ? '#7b4a14' : '#c4aa7a'} depth=3`, role: 'radio', 'aria-checked': String(on()), onclick: () => { this.len = k; sound('tap'); for (const x of pick.children) { const y = (x as HTMLElement).dataset.k === k; (x as HTMLElement).dataset.craft = `felt ${y ? '#f0b540' : '#e9d9b4'} r=14 stitch=${y ? '#7b4a14' : '#c4aa7a'} depth=3`; x.setAttribute('aria-checked', String(y)); } } }, h('b', {}, a), h('span', {}, b));
+      e.dataset.k = k;
+      pick.append(e);
+    }
+    this.el.append(this.top, this.who, h('div', { class: 'foot' }, pick, this.go, this.hint));
+    this.el.hidden = true;
+    root.append(this.el);
+  }
+  show(g: Game | null, code: string, invite: string, away: (id: number) => boolean) {
+    this.el.hidden = !g;
+    if (!g) return;
+    if (this.key !== code + invite) {
+      this.key = code + invite;
+      const url = `${location.origin}/play#r=${code}${invite ? '&k=' + invite : ''}`;
+      this.top.replaceChildren(img('logo', 'logo', 'Tuppenny Town'),
+        h('div', { class: 'join', craft: 'linen #fffaf0 r=20 stitch=#d98a5c depth=4' }, sampler(url),
+          h('div', { class: 'how' }, h('p', {}, 'Scan with your phone to join'), h('p', { class: 'or' }, `or open ${location.host}/play and type`), h('div', { class: 'code', 'aria-label': code }, ...[...code].map((c) => img('abc-' + c))))));
+    }
+    const k = g.players.map((p) => p.id + p.piece + p.name + away(p.id)).join('|');
+    if (this.who.dataset.k !== k) {
+      this.who.dataset.k = k;
+      this.who.replaceChildren(...g.players.map((p) => h('div', { class: 'mate' + (away(p.id) ? ' away' : '') }, img('piece-' + p.piece), h('span', { craft: `felt ${pieceOf(p.piece).color} r=11 depth=2` }, h('i', {}, p.name)))),
+        ...Array.from({ length: Math.max(0, 4 - g.players.length) }, () => h('div', { class: 'mate empty' }, h('div', { class: 'gap' }))));
+    }
+    this.go.disabled = g.players.length < 2;
+    this.hint.textContent = g.players.length === 0 ? 'Two to eight can play.' : g.players.length === 1 ? `${g.players[0].name} is here. One more to start.` : `${g.players.length > 4 ? `${g.players.length} players` : list(g.players.map((p) => p.name))} are ready.`;
+  }
+}
+
+/** The first screen when there are games already open: pick one up again, or start afresh. */
+export class Door {
+  el = h('div', { id: 'door' });
+  constructor() { root.append(this.el); this.el.hidden = true; }
+  show(rooms: { code: string; names: string[]; playing: boolean }[], open: (code: string) => void, fresh: () => void) {
+    this.el.hidden = false;
+    this.el.replaceChildren(h('div', { class: 'sheet', craft: 'linen #fbf0d8 r=26 stitch=#d98a5c depth=4' }, img('logo', 'logo', 'Tuppenny Town'), h('h2', {}, 'Games in town'),
+      h('div', { class: 'rooms' }, ...rooms.map((r) => h('button', { craft: 'wood #dcae74 r=16 depth=5', onclick: () => open(r.code) }, h('b', {}, r.names.length ? list(r.names) : 'An empty town'), h('span', {}, r.playing ? 'Carry on' : 'Waiting to start')))),
+      h('button', { class: 'big', craft: 'paint #c9502f r=20 stitch=#fff6e2 depth=6', onclick: fresh }, 'Start a new game')));
+  }
+  hide() { this.el.hidden = true; }
+}

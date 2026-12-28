@@ -57,7 +57,7 @@ export function flatUv(g: THREE.BufferGeometry) {
 
 /** A block with sanded corners. Paint wears off where the normal leaves the axes. */
 export function block(w: number, h: number, d: number, r = 0.07, seg = 2) {
-  const src = new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.02, h / 2.02, d / 2.02));
+  const src = new RoundedBoxGeometry(w, h, d, Math.max(w, h, d) < 0.6 ? 1 : seg, Math.min(r, w / 2.02, h / 2.02, d / 2.02));
   const g = src.index ? src.toNonIndexed() : src;
   const n = g.attributes.normal;
   setWear(g, (i) => Math.min(1, (1 - Math.max(Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i)))) * 3));
@@ -75,12 +75,14 @@ export function turned(profile: V2[], seg = 26, ease = 0.04) {
     if (dot > 0.86) return void (pts.push(p), wear.push(0.1));
     const e = Math.min(ease, la * 0.45, lb * 0.45);
     const s: V2 = [p[0] + ((a[0] - p[0]) / la) * e, p[1] + ((a[1] - p[1]) / la) * e], t: V2 = [p[0] + ((b[0] - p[0]) / lb) * e, p[1] + ((b[1] - p[1]) / lb) * e];
-    for (const k of [0, 0.33, 0.67, 1]) {
+    for (const k of e < 0.025 ? [0, 1] : [0, 0.5, 1]) {
       const q = 1 - k;
       pts.push([q * q * s[0] + 2 * q * k * p[0] + k * k * t[0], q * q * s[1] + 2 * q * k * p[1] + k * k * t[1]]);
       wear.push(k === 0 || k === 1 ? 0.5 : 1);
     }
   });
+  // Small things don't need many sides.
+  seg = Math.min(seg, Math.round(9 + Math.max(...profile.map((p) => p[0])) * 40));
   const src = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(Math.max(0, x), y)), seg);
   setWear(src, (i) => wear[i % pts.length]);
   let len = 0;
@@ -92,6 +94,7 @@ export function turned(profile: V2[], seg = 26, ease = 0.04) {
 }
 
 export function ball(r = 1, w = 18, h = 13) {
+  if (r < 0.06) [w, h] = [Math.min(w, 7), Math.min(h, 5)];
   const g = new THREE.SphereGeometry(r, w, h), uv = g.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 6, uv.getY(i) * r * 3);
   return g;
@@ -106,7 +109,7 @@ export const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z
 
 /** A pillowy cut-out of cloth or thin wood, lying in XY and `depth` thick. */
 export function cutout(shape: THREE.Shape, depth = 0.1, bevel = 0.03, curve = 6) {
-  const src = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: depth < 0.045 ? 1 : 2, curveSegments: curve, bevelOffset: -bevel });
+  const src = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: depth < 0.085 ? 1 : 2, curveSegments: curve, bevelOffset: -bevel });
   src.translate(0, 0, -depth / 2);
   const g = src.index ? src.toNonIndexed() : src, n = g.attributes.normal;
   setWear(g, (i) => (Math.abs(n.getZ(i)) > 0.2 && Math.abs(n.getZ(i)) < 0.95 ? 0.95 : 0.1));

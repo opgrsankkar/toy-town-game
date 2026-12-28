@@ -7,7 +7,7 @@ import { makePiece } from './art/pieces.ts';
 import { MOODS, Stage } from './board/stage.ts';
 import { Town } from './board/town.ts';
 import { SPOTS } from './board/track.ts';
-import { PIECES, SHOPS, pieceOf } from './shared/town.ts';
+import { PIECES, SHOPS, SPACES, pieceOf } from './shared/town.ts';
 
 const q = new URLSearchParams(location.search);
 await loadFonts();
@@ -27,8 +27,8 @@ const owned = Number(q.get('own') ?? 9), lv = q.get('lv');
 SHOPS.forEach(({ i }, n) => { if (n % 16 < owned) town.build(i, lv ? (lv === 'mix' ? n % 4 : Number(lv)) : 0, PIECES[n % 5].color); });
 PIECES.forEach((p, n) => {
   const g = makePiece(p.id), s = SPOTS[Number((q.get('at') ?? '0,2,5,9,12,17,19,22').split(',')[n] ?? n)];
-  g.position.set(s.x, 0.22, s.z - 0.5);
-  g.scale.setScalar(0.92);
+  g.position.set(s.x - (SPACES[SPOTS.indexOf(s)].kind === 'post' ? 0.3 : 0), 0.22, s.z - 0.42);
+  g.scale.setScalar(0.9);
   stage.scene.add(g);
   void pieceOf;
 });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DISTRICTS, SPACES } from '../shared/town.ts';
 import { Kit, ball, block, cutout, fluff, oval, pom, shape, starShape, tube, turned, v3 } from './geo.ts';
+import { Rng } from '../shared/rng.ts';
 import { C } from './materials.ts';
 
 type Topper = (k: Kit, y: number, z: number) => void;
@@ -225,12 +226,17 @@ const LOOKS: Record<string, Look> = {
   },
   clocks: {
     wall: '#f0d9b8', trim: '#fff6e2', door: '#7b5238', roof: 'hip',
-    topper(k, y, z) {
+    topper(K, Y, Z) {
+      // An alarm clock, dozing on the front slope of the roof.
+      const k = new Kit(), y = 0, z = 0;
       k.add('wood', C.walnut, turned([[0, -0.12], [0.4, -0.12], [0.4, 0.1], [0, 0.1]], 30, 0.04), { at: [0, y + 0.3, z], rot: [HALF, 0, 0] });
       k.add('paper', '#fff9ea', cutout(shape(oval(0.33, 0.33, 28)), 0.02, 0.01), { at: [0, y + 0.3, z + 0.125] });
       for (let i = 0; i < 12; i++) k.add('enamel', '#3a2c2e', ball(i % 3 ? 0.014 : 0.026, 7, 5), { at: [Math.cos((i / 12) * 6.283) * 0.27, y + 0.3 + Math.sin((i / 12) * 6.283) * 0.27, z + 0.145], shadow: false });
       for (const s of [-1, 1]) k.add('brass', C.brass, ball(0.09, 12, 9), { at: [s * 0.25, y + 0.68, z] });
       k.add('brass', C.brass, block(0.06, 0.14, 0.06, 0.02), { at: [0, y + 0.76, z] });
+      k.add('enamel', '#3a2c2e', block(0.03, 0.2, 0.012, 0.005, 1), { at: [0.0, y + 0.38, z + 0.15] });
+      k.add('enamel', '#c2324a', block(0.028, 0.16, 0.012, 0.005, 1), { at: [0.06, y + 0.33, z + 0.155], rot: [0, 0, -1.1] });
+      k.into(K, new THREE.Matrix4().makeRotationX(-0.95).setPosition(0, Y - 0.32, Z + 0.42));
     },
     yard: (k) => barrel(k, 0.68, 0.74, '#bf4f3c', '#6b9142'),
   },
@@ -296,6 +302,7 @@ const LOOKS: Record<string, Look> = {
   },
 };
 
+const LEAN: Record<string, number> = { fish: 0.6, seeds: 0.6, kites: 0.35, inn: 0.55, socks: 0.3, stars: 0.3 };
 /** Builds a shop. `level` 0 is newly bought; 1 to 3 are the improvements. */
 export function makeShop(id: string, level = 0): Kit {
   const L = LOOKS[id], s = SPACES.find((x) => x.id === id)!, D = DISTRICTS[s.district!];
@@ -379,13 +386,16 @@ export function makeShop(id: string, level = 0): Kit {
       base.add('paint', '#5fa7ba', g, { at: [0, h - 0.03, 0], wear: 0.18 });
       base.add('paint', C.white, block(1.7, 0.07, 0.07, 0.03), { at: [0, h + 0.6, 0] });
       for (const z of [0.26, 0.46]) base.add('paint', C.white, tube(Array.from({ length: 9 }, (_, i) => { const x = -0.92 + i * 0.23, t = x / 1.02, zz = z * (1 - t * t * 0.55); return v3(x, h - 0.03 + 0.62 * Math.sqrt(Math.max(0, 1 - t * t - Math.pow(zz / (0.68 * (1 - t * t * 0.35)), 2))) + t * t * 0.08, zz); }), 0.02, 24, 6));
-      base.add('wood', C.beech, turned([[0, 0], [0.03, 0], [0.022, 0.78], [0, 0.8]], 10), { at: [0.1, h + 0.55, 0] });
-      base.add('linen', '#fff6e2', cutout(shape([[0.04, 0.12], [0.5, 0.14], [0.06, 0.74]], 0.03), 0.02, 0.01), { at: [0.1, h + 0.55, 0] });
-      base.add('linen', '#e8674c', cutout(shape([[-0.04, 0.16], [-0.36, 0.16], [-0.05, 0.62]], 0.03), 0.02, 0.01), { at: [0.1, h + 0.55, 0] });
+      base.add('wood', C.beech, turned([[0, 0], [0.03, 0], [0.022, 0.6], [0, 0.62]], 10), { at: [0.1, h + 0.5, 0.1] });
+      base.add('linen', '#fff6e2', cutout(shape([[0.04, 0.12], [0.5, 0.14], [0.06, 0.58]], 0.03), 0.02, 0.01), { at: [0.1, h + 0.5, 0.1] });
+      base.add('linen', '#e8674c', cutout(shape([[-0.04, 0.16], [-0.36, 0.16], [-0.05, 0.5]], 0.03), 0.02, 0.01), { at: [0.1, h + 0.5, 0.1] });
       top = h + 0.6;
     }
   }
-  L.topper(base, top, tz);
+  // Flat signs lean back a little, so they face whoever is sitting at the table.
+  const sign = new Kit(), lean = LEAN[id] ?? 0;
+  L.topper(sign, 0, 0);
+  sign.into(base, new THREE.Matrix4().makeRotationX(-lean).setPosition(0, top, tz));
   L.yard?.(base);
   if (level >= 1) {
     // Window boxes and a chimney.
@@ -418,9 +428,15 @@ export function tree(k: Kit, x: number, z: number, s: number, color: string, kin
     const tones = [color, '#' + new THREE.Color(color).offsetHSL(0, 0, 0.05).getHexString(), color];
     for (let i = 0; i < 3; i++) t.add('felt', tones[i], turned([[0.5 - i * 0.12, 0], [0.52 - i * 0.12, 0.04], [0.2 - i * 0.06, 0.36], [0.02, 0.52]], 18, 0.03), { at: [0, 0.28 + i * 0.32, 0] });
   } else {
-    t.add('felt', color, fluff(seed, 3), { at: [0, 0.78, 0], scale: [0.52, 0.5, 0.5] });
-    t.add('felt', color, fluff(seed + 1, 3), { at: [0.24, 0.62, 0.16], scale: 0.32 });
-    t.stitch('#dbe8b8', Array.from({ length: 8 }, (_, i) => { const a = -0.9 + (i / 7) * 2; return v3(Math.sin(0.3) * Math.cos(a) * 0.55, 0.78 + Math.sin(a) * 0.53, Math.cos(a) * 0.54); }), { up: v3(0, 0.3, 1), len: 0.08, gap: 0.06, thick: 0.016 });
+    // Three stuffed felt balls sewn together, with knots of thread for blossom.
+    const light = '#' + new THREE.Color(color).offsetHSL(0, 0, 0.06).getHexString(), r = new Rng(seed);
+    for (const [bx, by, bz, br, c] of [[0, 0.8, 0, 0.44, color], [0.3, 0.6, 0.16, 0.3, light], [-0.3, 0.62, 0.12, 0.32, light]] as const) {
+      t.add('felt', c, ball(br, 20, 14), { at: [bx, by, bz], scale: [1, 0.92, 1] });
+      for (let i = 0; i < 7; i++) {
+        const a = r.range(-0.6, 3.7), e = r.range(0.1, 1.3);
+        t.add('yarn', i % 3 ? '#fff3dc' : '#f4b9b4', ball(0.035, 6, 5), { at: [bx + Math.cos(a) * Math.cos(e) * br, by + Math.sin(e) * br * 0.92, bz + Math.sin(a) * Math.cos(e) * br], shadow: false });
+      }
+    }
   }
   t.into(k, new THREE.Matrix4().compose(v3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), seed), v3(s, s, s)));
 }

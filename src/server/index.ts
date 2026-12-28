@@ -31,6 +31,8 @@ export function serve(o: Options) {
   const town = new Town(o.dataDir), dist = resolve(o.dist);
   // The cookie is made from the passphrase but can't be turned back into it.
   const pass = createHmac('sha256', o.key).update('tuppenny-town door v1').digest('base64url');
+  // The link in the tablet's QR code opens the door too, without giving the passphrase away.
+  const invite = createHmac('sha256', o.key).update('tuppenny-town invite v1').digest('base64url').slice(0, 24);
   const allowed = (q: IncomingMessage) => {
     const c = (q.headers.cookie ?? '').split(/;\s*/).find((x) => x.startsWith(COOKIE + '='));
     if (c && same(c.slice(COOKIE.length + 1), pass)) return true;
@@ -57,7 +59,8 @@ export function serve(o: Options) {
     });
     q.on('error', () => {});
     q.on('end', () => {
-      if (!same(body.trim(), o.key)) {
+      const said = body.trim();
+      if (!same(said, o.key) && !same(said, invite)) {
         tries.set(who, n);
         all++;
         return void r.writeHead(403, HEAD).end();
@@ -76,6 +79,7 @@ export function serve(o: Options) {
         return void r.writeHead(401, { ...HEAD, 'Content-Security-Policy': GATE.csp, 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' }).end(GATE.html);
       }
       if (path === '/healthz') return void r.writeHead(200, { ...HEAD, 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('ok');
+      if (path === '/invite') return void r.writeHead(200, { ...HEAD, 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end(invite);
       const file = path === '/' ? 'index.html' : path === '/play' ? 'phone.html' : path.slice(1);
       let full: string;
       try {
