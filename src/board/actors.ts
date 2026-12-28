@@ -74,7 +74,7 @@ export class Actors {
       const G = this.town.green, n = g.players.length, back = Math.min(4, Math.ceil(n / 2)), front = n - back;
       g.players.forEach((p, i) => {
         const row = i < back ? 0 : 1, m = row ? front : back, c = (row ? i - back : i) - (m - 1) / 2;
-        out.set(p.id, { x: G.x + c * (m > 3 ? 0.98 : 1.1), y: 0.1, z: G.z + (n <= 4 && !front ? 0 : row ? 0.85 : -0.5), s: 0.95 });
+        out.set(p.id, { x: G.x + c * 0.86, y: 0.1, z: G.z + (row ? 0.62 : front ? -0.1 : 0.2), s: 0.74 });
       });
       return out;
     }

@@ -269,6 +269,94 @@ const LOOKS: Record<string, Look> = {
       for (const [x, yy, z, c, r] of [[0.58, 0.09, 0.8, '#63b3bd', 0.2], [0.78, 0.09, 0.72, '#e8674c', -0.3], [0.67, 0.26, 0.76, '#f2b63c', 0.5]] as const) k.add('paint', c, block(0.17, 0.17, 0.17, 0.03), { at: [x, yy, z], rot: [0, r, 0] });
     },
   },
+  slipper: {
+    wall: '#f4e2c6', trim: C.white, door: '#3e8f9f', roof: 'gable', awning: ['#c2324a', C.white],
+    topper(k, y, z) {
+      // One enormous slipper: a stuffed toe, a woolly cuff and a pom-pom.
+      const t = new Kit();
+      t.add('felt', '#7b4a2c', cutout(shape(oval(0.62, 0.27, 24), 0.1), 0.07, 0.03), { at: [0, 0.03, 0], rot: [-HALF, 0, 0] });
+      t.add('felt', '#c2324a', ball(0.3, 22, 14), { at: [0.27, 0.13, 0], scale: [1.18, 0.82, 0.9] });
+      t.add('felt', '#c2324a', turned([[0.21, 0], [0.27, 0.02], [0.25, 0.3], [0.2, 0.32]], 22), { at: [-0.3, 0.05, 0], scale: [1.15, 1, 1] });
+      t.add('cotton', '#fff7e8', new THREE.TorusGeometry(0.235, 0.075, 9, 22), { at: [-0.28, 0.36, 0], rot: [HALF, 0.12, 0], scale: [1.18, 1, 1] });
+      t.stitch('#f8d775', [v3(0.12, 0.36, 0.14), v3(0.32, 0.36, 0.17), v3(0.5, 0.26, 0.16)], { up: v3(0, 0.8, 0.5), len: 0.08, gap: 0.05, thick: 0.022 });
+      t.add('yarn', '#f8d775', pom(90, 4), { at: [0.24, 0.42, 0.02], scale: 0.13 });
+      t.into(k, new THREE.Matrix4().makeRotationY(0.35).setPosition(0, y + 0.02, z + 0.02));
+    },
+    yard: (k) => crate(k, 0.66, 0.78, '#e8674c', 0.9, 0.2),
+  },
+  elbow: {
+    wall: '#e8e4d2', trim: C.white, door: '#a84c60', roof: 'hip', awning: ['#4f8f5c', C.white],
+    topper(k, y, z) {
+      // A tin chimney that changes its mind twice, with a hat on the end.
+      k.add('paint', '#8f9aa3', tube([v3(-0.28, y - 0.12, z), v3(-0.28, y + 0.34, z), v3(-0.2, y + 0.46, z), v3(0.14, y + 0.5, z), v3(0.26, y + 0.6, z), v3(0.26, y + 0.86, z)], 0.115, 30, 14), { wear: 0.2 });
+      for (const [x, yy, rot] of [[-0.28, 0.24, 0], [0.0, 0.49, HALF], [0.26, 0.74, 0]] as const) k.add('brass', C.brass, new THREE.TorusGeometry(0.122, 0.026, 7, 18), { at: [x, y + yy, z], rot: rot ? [0, HALF, 0] : [HALF, 0, 0] });
+      k.add('felt', '#e2694a', new THREE.ConeGeometry(0.25, 0.2, 18), { at: [0.26, y + 1.06, z] });
+      for (const a of [0.5, 2.6, 4.7]) k.add('brass', C.brass, tube([v3(0.26 + Math.cos(a) * 0.09, y + 0.84, z + Math.sin(a) * 0.09), v3(0.26 + Math.cos(a) * 0.11, y + 0.98, z + Math.sin(a) * 0.11)], 0.012, 2, 5));
+      k.add('cotton', C.white, fluff(6, 2), { at: [0.48, y + 1.02, z + 0.06], scale: 0.1 });
+      k.add('cotton', C.white, fluff(8, 2), { at: [0.66, y + 1.14, z + 0.04], scale: 0.075 });
+    },
+    yard: (k) => barrel(k, 0.68, 0.74, '#6b4226', '#6b9142'),
+  },
+  brolly: {
+    wall: '#fbeccb', trim: C.white, door: '#4c5f96', roof: 'gable',
+    topper(k, y, z) {
+      // An open umbrella, big enough for the whole roof.
+      const t = new Kit(), cols = ['#e8674c', '#fff6e2', '#f2b63c', '#fff6e2', '#63b3bd', '#fff6e2', '#e78a94', '#fff6e2'];
+      cols.forEach((c, i) => t.add('felt', c, new THREE.SphereGeometry(0.72, 6, 10, (i / 8) * 6.2832, 6.2832 / 8, 0, 1.18), { at: [0, -0.24, 0], scale: [1, 0.8, 1] }));
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832; t.add('yarn', '#a5714a', tube(Array.from({ length: 6 }, (_, j) => { const e = (j / 5) * 1.18; return v3(-Math.cos(a) * Math.sin(e) * 0.727, -0.24 + Math.cos(e) * 0.727 * 0.8, Math.sin(a) * Math.sin(e) * 0.727); }), 0.013, 10, 5)); }
+      t.add('wood', C.walnut, turned([[0, -0.62], [0.03, -0.62], [0.03, 0.42], [0.045, 0.45], [0, 0.52]], 10));
+      t.into(k, new THREE.Matrix4().makeRotationZ(-0.16).setPosition(0.02, y + 0.52, z));
+    },
+    yard: (k) => barrel(k, 0.68, 0.74, '#4c5f96', '#e8674c'),
+  },
+  tuba: {
+    wall: '#eef0ee', trim: C.white, door: '#f0b540', roof: 'gable', awning: ['#f2b63c', C.white],
+    topper(k, y, z) {
+      // A great brass horn, pointing at the neighbours.
+      const t = new Kit();
+      t.add('brass', C.brass, tube([v3(-0.34, 0.5, 0), v3(-0.36, 0.14, 0), v3(-0.16, -0.02, 0), v3(0.1, 0.06, 0), v3(0.16, 0.32, 0)], 0.062, 34, 12));
+      t.add('brass', '#f0cd80', turned([[0.07, 0], [0.1, 0.16], [0.17, 0.32], [0.33, 0.45], [0.36, 0.47], [0.34, 0.49], [0.14, 0.36], [0, 0.3]], 30), { at: [0.16, 0.28, 0], rot: [0.34, 0, -0.18] });
+      t.add('enamel', '#7a4a16', turned([[0, 0], [0.16, 0.1]], 24), { at: [0.225, 0.58, 0.115], rot: [0.34, 0, -0.18], shadow: false });
+      for (const x of [-0.2, -0.08, 0.04]) { t.add('brass', '#f0cd80', turned([[0, 0], [0.045, 0], [0.045, 0.28], [0, 0.3]], 12), { at: [x, 0.08, 0.05] }); t.add('enamel', '#c2324a', ball(0.045, 9, 7), { at: [x, 0.4, 0.05] }); }
+      t.add('brass', '#f0cd80', turned([[0.02, 0], [0.09, 0.07], [0.08, 0.09], [0, 0.05]], 14), { at: [-0.34, 0.49, 0] });
+      t.into(k, new THREE.Matrix4().makeRotationY(0.15).setPosition(0.02, y + 0.02, z + 0.02));
+    },
+    yard: (k) => barrel(k, 0.68, 0.74, '#2c4180', '#f2b63c'),
+  },
+  drum: {
+    wall: '#fbeccb', trim: C.white, door: '#c2324a', roof: 'hip', awning: ['#c2324a', C.white],
+    topper(k, y, z) {
+      // A marching drum, laced with yarn, and two sticks in mid-air.
+      const t = new Kit(), R = 0.42;
+      t.add('paint', '#c2324a', turned([[0, 0], [R, 0], [R, 0.42], [0, 0.42]], 32, 0.02));
+      for (const h of [0.03, 0.39]) t.add('paint', '#f0b540', turned([[R - 0.02, -0.045], [R + 0.045, -0.04], [R + 0.045, 0.04], [R - 0.02, 0.045]], 32, 0.015), { at: [0, h, 0] });
+      t.add('linen', '#fffaf0', turned([[0, 0], [R - 0.01, 0], [R - 0.03, 0.03], [0, 0.04]], 30), { at: [0, 0.415, 0] });
+      t.add('yarn', C.cream, tube(Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * 6.2832; return v3(Math.cos(a) * (R + 0.02), i % 2 ? 0.34 : 0.08, Math.sin(a) * (R + 0.02)); }), 0.016, 120, 5));
+      for (const [x, ry, rz] of [[-0.2, 0.3, 0.75], [0.24, -0.4, -0.7]] as const) {
+        const st = new Kit();
+        st.add('wood', C.beech, turned([[0, 0], [0.028, 0], [0.02, 0.5], [0, 0.5]], 9));
+        st.add('wood', C.oat, ball(0.055, 10, 8), { at: [0, 0, 0] });
+        st.into(t, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.35, ry, rz)).setPosition(x * 0.45, 0.6, 0.06));
+      }
+      t.into(k, new THREE.Matrix4().makeRotationX(0.1).setPosition(0, y - 0.02, z));
+    },
+    yard: (k) => crate(k, 0.66, 0.78, '#f2b63c', 0.9, -0.2),
+  },
+  bell: {
+    wall: '#f7e3dd', trim: C.white, door: '#4f8f5c', roof: 'gable',
+    topper(k, y, z) {
+      // A town bell in a wooden frame, tipped as if it has just rung.
+      for (const s of [-1, 1]) k.add('wood', C.walnut, block(0.09, 0.94, 0.13, 0.03), { at: [s * 0.44, y + 0.3, z], cross: true });
+      k.add('wood', C.walnut, block(1.08, 0.1, 0.17, 0.035), { at: [0, y + 0.78, z] });
+      k.add('felt', '#e2694a', cutout(shape([[-0.6, 0], [0.6, 0], [0, 0.26]], 0.04), 0.2, 0.03), { at: [0, y + 0.82, z] });
+      const t = new Kit();
+      t.add('brass', C.brass, turned([[0, 0], [0.09, -0.01], [0.17, -0.09], [0.21, -0.3], [0.32, -0.46], [0.33, -0.5], [0.28, -0.5], [0, -0.42]], 30));
+      t.add('brass', '#f0cd80', new THREE.TorusGeometry(0.225, 0.02, 7, 26), { at: [0, -0.31, 0], rot: [HALF, 0, 0] });
+      t.add('brass', '#c79a4a', ball(0.08, 12, 9), { at: [-0.05, -0.54, 0] });
+      t.into(k, new THREE.Matrix4().makeRotationZ(0.3).setPosition(0, y + 0.74, z + 0.02));
+    },
+    yard: (k) => barrel(k, 0.68, 0.74, '#4c5f96', '#e78a94'),
+  },
   stars: {
     wall: '#e3d6ea', trim: C.white, door: '#38507d', roof: 'dome', roofColor: '#4c5f96', body: 'round',
     topper(k, y, z) {
@@ -302,7 +390,7 @@ const LOOKS: Record<string, Look> = {
   },
 };
 
-const LEAN: Record<string, number> = { fish: 0.6, seeds: 0.6, kites: 0.35, inn: 0.55, socks: 0.3, stars: 0.3 };
+const LEAN: Record<string, number> = { fish: 0.6, seeds: 0.6, kites: 0.35, inn: 0.55, socks: 0.3, stars: 0.3, bell: 0.3, elbow: 0.25, tuba: 0.3, slipper: 0.15 };
 /** Builds a shop. `level` 0 is newly bought; 1 to 3 are the improvements. */
 export function makeShop(id: string, level = 0): Kit {
   const L = LOOKS[id], s = SPACES.find((x) => x.id === id)!, D = DISTRICTS[s.district!];

@@ -15,7 +15,7 @@ import { Banner, Card, Door, Lobby, Tags } from './hud.ts';
 import { Stage } from './stage.ts';
 import { Town } from './town.ts';
 import { RED, STAGES, readable } from '../ui/words.ts';
-import { SPOTS } from './track.ts';
+import { SPOTS, WELL } from './track.ts';
 import * as THREE from 'three';
 
 await loadFonts();
@@ -83,7 +83,7 @@ const colour = (id: number, g: Game) => { const p = g.players.find((x) => x.id =
 const roundText = (g: Game) => (g.round ? `${Math.min(g.round, g.rounds)} of ${g.rounds}` : '');
 const purse = (p: number | 'town' | 'well', e: Extract<Event, { t: 'pay' }>) => {
   if (typeof p === 'number') { const s = tags.spot(p); return stage.toWorld(s.x, s.y, 2.2); }
-  if (p === 'well') return new THREE.Vector3(SPOTS[20].plot.x, 0.9, SPOTS[20].plot.z);
+  if (p === 'well') return new THREE.Vector3(SPOTS[WELL].plot.x, 0.9, SPOTS[WELL].plot.z);
   if (e.why === 'gate') return new THREE.Vector3(SPOTS[0].plot.x, 0.8, SPOTS[0].plot.z);
   if (e.i !== undefined) return new THREE.Vector3(SPOTS[e.i].plot.x, 0.5, SPOTS[e.i].plot.z);
   return new THREE.Vector3(-0.35, 1.2, -1.2);

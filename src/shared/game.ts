@@ -115,6 +115,8 @@ export const newGame = (): Game => ({
 
 /** Brings a game saved by an older version up to date. */
 export function upgrade(g: Game): Game {
+  // A game from before the town grew cannot carry on in the new one. Its players can start again.
+  if (g.phase.k !== 'lobby' && SHOPS.some(({ i }) => !g.lots[i])) return { ...newGame(), players: g.players.map((p) => ({ ...p, ...beginner() })) };
   g.offers ??= 0;
   g.players = g.players.map((p) => ({ ...p, tickets: p.tickets ?? 0, did: { ...nothing(), ...p.did } }));
   g.letters = g.letters.filter((i) => LETTERS[i]);

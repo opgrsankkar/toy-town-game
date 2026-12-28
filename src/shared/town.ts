@@ -1,6 +1,6 @@
 /** The town itself: what stands where, what it costs. Used by the server, the tablet and the phones. */
 export type SpaceKind = 'gate' | 'shop' | 'post' | 'wind' | 'well' | 'toll' | 'rest';
-export type DistrictId = 'crumb' | 'stitch' | 'pond' | 'orchard' | 'tinker' | 'lantern';
+export type DistrictId = 'crumb' | 'stitch' | 'pond' | 'orchard' | 'tinker' | 'lantern' | 'crooked' | 'rumpus';
 export interface Space {
   id: string;
   kind: SpaceKind;
@@ -22,8 +22,10 @@ export const DISTRICTS: Record<DistrictId, { name: string; color: string; dark: 
   crumb: { name: 'Crumb Lane', color: '#f0b540', dark: '#a86f14' },
   stitch: { name: 'Button Row', color: '#e88f9d', dark: '#a84c60' },
   pond: { name: 'Puddleside', color: '#5fb4c4', dark: '#23707f' },
+  crooked: { name: 'Crooked Mile', color: '#a5714a', dark: '#6b4226' },
   orchard: { name: 'Hedgehog Green', color: '#4f8f5c', dark: '#2c5c3b' },
   tinker: { name: 'Clatter Street', color: '#e2694a', dark: '#99381f' },
+  rumpus: { name: 'Rumpus Row', color: '#4a68b8', dark: '#2c4180' },
   lantern: { name: 'Tiptoe Hill', color: '#845488', dark: '#54305a' },
 };
 const shop = (district: DistrictId, id: string, words: string, big: 0 | 1 | 2, story: string, price: number, rent: number[], build: number): Space => ({ id, kind: 'shop', lines: words.split('/'), big, name: words.replace('/', ' '), story, district, price, rent, build });
@@ -41,16 +43,22 @@ export const SPACES: Space[] = [
   shop('pond', 'boats', 'Captain’s/Mistake', 1, 'He parked his boat upside down, then moved in.', 8, [2, 5, 7, 9], 5),
   shop('pond', 'ducks', 'Norman’s/Roof', 0, 'It was our roof. Then Norman sat on it.', 8, [2, 5, 7, 9], 5),
   shop('pond', 'fish', 'Tall Tale/Pier', 0, 'The fish was THIS big. By teatime it was bigger.', 9, [3, 7, 9, 11], 5),
+  shop('crooked', 'slipper', 'Left/Slipper', 0, 'The right one is still out looking for it.', 9, [3, 7, 9, 11], 5),
+  shop('crooked', 'elbow', 'Grandad’s/Elbow', 1, 'The lane bends here. So does the chimney. So does Grandad.', 9, [3, 7, 9, 11], 5),
+  shop('crooked', 'brolly', 'Uncle’s/Umbrella', 1, 'One umbrella, eleven cousins. Everybody squeeze in!', 10, [3, 7, 9, 11], 6),
   place('post', 'post2', 'Late/Post', 0, 'It’s the birthday card from last year. Still nice!'),
+  place('toll', 'toll', 'Pay Up/Bridge', 0, 'The troll has retired. His hat still wants a penny.'),
   shop('orchard', 'apples', 'Ouch/Orchard', 0, 'Apples fall all day long. Usually on somebody.', 10, [3, 7, 9, 11], 6),
   shop('orchard', 'honey', 'Queenie’s/Court', 1, 'Knock once, and ten thousand bees say come in.', 10, [3, 7, 9, 11], 6),
   shop('orchard', 'seeds', 'Wonky/Shed', 0, 'The sunflower leans, so the shed leans too.', 11, [3, 7, 9, 12], 6),
-  place('toll', 'toll', 'Pay Up/Bridge', 0, 'The troll has retired. His hat still wants a penny.'),
   shop('tinker', 'clocks', 'Cranky’s/Yard', 0, 'Every clock is right. Cranky says the sun is late.', 12, [4, 9, 11, 13], 7),
   shop('tinker', 'kites', 'Greedy/Chimney', 1, 'It has eaten nine kites and one umbrella.', 12, [4, 9, 11, 13], 7),
   shop('tinker', 'toys', 'Fidget/Works', 0, 'Every toy gets mended. Not one of them sits still.', 13, [4, 9, 12, 14], 7),
-  place('post', 'post3', 'Lost/Post', 0, 'Addressed to somebody else. Open it anyway.'),
   place('well', 'well', 'Plink/Well', 0, 'Every plink was a wish. Today they’re all yours.'),
+  shop('rumpus', 'tuba', 'Oompah/Upstairs', 0, 'She only practises at night. Downstairs has moved out.', 13, [4, 9, 12, 14], 7),
+  shop('rumpus', 'drum', 'Bang On/Time', 0, 'The drummer is never late. The drummer is always loud.', 14, [4, 10, 13, 15], 8),
+  shop('rumpus', 'bell', 'The Quiet/House', 1, 'Nobody believes the sign. Listen, there it goes again!', 14, [4, 10, 13, 15], 8),
+  place('post', 'post3', 'Lost/Post', 0, 'Addressed to somebody else. Open it anyway.'),
   place('rest', 'rest', 'Nowhere/Much', 2, 'Nothing happens here. That’s the best thing about it.'),
   shop('lantern', 'stars', 'Halfway/to Mars', 2, 'So many stairs that people pack sandwiches.', 15, [5, 11, 14, 17], 8),
   shop('lantern', 'inn', 'Snoring/Moon', 1, 'Guests must whisper. The sign snores all it likes.', 17, [6, 13, 16, 20], 8),

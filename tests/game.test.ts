@@ -21,9 +21,9 @@ const landOn = (g: Game, id: string, ...more: number[]) => {
 };
 
 test('the town is well formed', () => {
-  assert.equal(SPACES.length, 24);
-  assert.equal(new Set(SPACES.map((s) => s.id)).size, 24);
-  assert.equal(SHOPS.length, 16);
+  assert.equal(SPACES.length, 30);
+  assert.equal(new Set(SPACES.map((s) => s.id)).size, 30);
+  assert.equal(SHOPS.length, 22);
   for (const d of Object.keys(DISTRICTS) as DistrictId[]) assert.ok(districtOf(d).length >= 2);
   for (const { s } of SHOPS) {
     assert.equal(s.rent.length, 4);
@@ -62,7 +62,7 @@ test('buying moves the money and the shop, then the turn', () => {
 });
 test('passing the gate pays once', () => {
   const g = start();
-  player(g, 0).at = 22;
+  player(g, 0).at = SPACES.length - 2;
   const ev = act(g, 0, { t: 'roll' }, world(2, 1))!;
   assert.equal(ev.filter((e) => e.t === 'pay' && e.why === 'gate').length, 1);
 });
@@ -323,7 +323,7 @@ test('the last time round is announced once', () => {
   const g = start();
   g.round = g.rounds - 1;
   g.turn = 1;
-  const at2 = (i: number) => { current(g).at = 19; return act(g, i, { t: 'roll' }, world(1, 1))!; };
+  const at2 = (i: number) => { current(g).at = at('rest') - 2; return act(g, i, { t: 'roll' }, world(1, 1))!; };
   assert.equal(at2(1).filter((e) => e.t === 'last').length, 1);
   assert.equal(at2(0).filter((e) => e.t === 'last').length, 0);
   assert.ok(at2(1).some((e) => e.t === 'over'));
@@ -336,6 +336,18 @@ test('everybody gets a different prize', () => {
   const names = [...z.values()].map((x) => x.name).filter((x) => x !== 'Good sport');
   assert.equal(new Set(names).size, names.length);
   assert.equal(z.get(7)!.name, 'Busiest feet');
+});
+test('a game from the smaller town starts again with everybody still in their seats', () => {
+  const g = start(3);
+  act(g, 0, { t: 'roll' }, world(1, 2));
+  const names = g.players.map((p) => [p.id, p.name, p.piece]);
+  delete g.lots[at('tuba')];
+  const h = upgrade(g);
+  assert.equal(h.phase.k, 'lobby');
+  assert.deepEqual(h.players.map((p) => [p.id, p.name, p.piece]), names);
+  assert.ok(h.players.every((p) => p.money === START_MONEY && p.at === 0));
+  assert.ok(act(h, h.players[0].id, { t: 'start', len: 'normal' }, world()));
+  assert.ok(SHOPS.every(({ i }) => h.lots[i]));
 });
 test('a game saved by the first version still opens', () => {
   const g = start() as Game & Record<string, unknown>;

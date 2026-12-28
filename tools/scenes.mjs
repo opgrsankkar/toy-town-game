@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright-core';
 import { worth } from '../src/shared/game.ts';
+import { SHOPS, SPACES } from '../src/shared/town.ts';
 const [data, out, want = 'all', tabs = '1280x800', phos = '390x844'] = process.argv.slice(2), base = 'http://127.0.0.1:5188', scale = Number(process.env.SCALE ?? 1.5);
 const shops = [1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 22, 23], pieces = ['whale', 'fox', 'owl', 'toadstool', 'cactus', 'teapot', 'balloon', 'van'], names = ['Olive', 'Bram', 'Priya', 'Dot', 'Kofi', 'Grandpa Joe', 'Mei', 'Theo'];
 function game(n, own, phase, at = [], extra = {}) {
@@ -17,6 +18,17 @@ function whole(g) {
   else if (g.players.length === 3) { set(1, [2, 0], [9, 0], [12, 0]); set(2, [4, 0], [5, 0], [1, 0], [8, 0], [10, 0]); }
   else { set(0, [1, 0], [9, 0], [10, 0]); set(1, [8, 0], [2, 0]); }
   return g;
+}
+// The moments below were written for the first, smaller town: numbers there become places here.
+const FIRST = ['gate', 'buns', 'jam', 'post1', 'hats', 'socks', 'yarn', 'wind', 'boats', 'ducks', 'fish', 'post2', 'apples', 'honey', 'seeds', 'toll', 'clocks', 'kites', 'toys', 'post3', 'well', 'rest', 'stars', 'inn'];
+const to = (i) => SPACES.findIndex((s) => s.id === FIRST[i]);
+function moved(g) {
+  const ph = g.phase, many = g.players.length > 4;
+  if (ph.i !== undefined) ph.i = to(ph.i);
+  if (ph.k === 'trade') for (const b of [ph.give, ph.want]) b.shops = b.shops.map(to);
+  const fresh = Object.fromEntries(SHOPS.map(({ i }, k) => [i, { owner: ph.k !== 'lobby' && many ? k % g.players.length : null, level: 0 }]));
+  g.lots = { ...fresh, ...Object.fromEntries(Object.entries(g.lots).map(([i, l]) => [to(i), l])) };
+  for (const p of g.players) p.at = to(p.at);
 }
 const late = () => Date.now() + 60000;
 const S = {
@@ -32,6 +44,7 @@ const S = {
   EBBB: ['over8', game(8, 16, { k: 'over', rank: [7, 2, 0, 4, 1, 5, 6, 3] })],
   EAAA: ['over', game(5, 16, { k: 'over', rank: [2, 0, 4, 1, 3] })],
 };
+for (const [, g] of Object.values(S)) moved(g);
 S.DAAA[1].players[0].money = 5;
 for (const [, g] of Object.values(S)) if (g.phase.k === 'over') g.phase.rank = g.players.map((p) => p.id).sort((a, b) => worth(g, b) - worth(g, a));
 mkdirSync(data, { recursive: true });
