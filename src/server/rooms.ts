@@ -38,6 +38,8 @@ export class Room {
   tokens = new Map<string, number>();
   peers = new Set<Peer>();
   touched = Date.now();
+  /** When the board will have finished showing the last thing that happened. */
+  shown = 0;
   gone = new Map<number, number>();
   dirty = false;
   /** The address that opened it. */
@@ -139,7 +141,7 @@ export class Town {
       const ph = r.game.phase;
       if (!ev.length && r.peers.size && ph.k !== 'lobby' && ph.k !== 'over') {
         const id = ph.k === 'debt' ? ph.who : current(r.game).id, since = r.gone.get(id);
-        if (since !== undefined && now - since > AWAY_MS && now - r.touched > 6000) {
+        if (since !== undefined && now - since > AWAY_MS && now > r.shown + 4000) {
           const m: Intent | null = ph.k === 'roll' ? { t: 'roll' } : ph.k === 'buy' ? { t: 'pass' } : ph.k === 'debt' ? { t: 'sell', i: sellable(r.game, id)[0] } : null;
           if (m) ev = act(r.game, id, m, this.world()) ?? [];
         }
@@ -151,6 +153,7 @@ export class Town {
   private changed(r: Room, ev: Event[]) {
     r.touched = Date.now();
     r.dirty = true;
+    r.shown = Math.min(Math.max(r.shown, r.touched) + beats(ev), r.touched + 40e3);
     // The bidding clock starts when the board has finished showing how we got here.
     if (r.game.phase.k === 'auction' && ev.some((e) => e.t === 'auction')) r.game.phase.ends += beats(ev);
     r.all(ev);

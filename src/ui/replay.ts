@@ -39,7 +39,8 @@ export class Replay {
       return this.next();
     }
     this.busy = true;
-    const late = this.list.reduce((a, x) => a + (x.e ? beat(x.e) : 0), 0), ms = beat(n.e) * (late > 9000 ? 0.4 : 1);
+    // One full turn is never hurried. Only a screen that has fallen well behind catches up.
+    const late = this.list.reduce((a, x) => a + (x.e ? beat(x.e) : 0), 0), ms = beat(n.e) * (late > 40000 ? 0.5 : 1);
     this.on(n.e, ms, this.view!);
     apply(this.view!, n.e);
     if (ms) setTimeout(() => this.next(), ms);

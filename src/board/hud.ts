@@ -5,7 +5,7 @@ import { h, img } from '../ui/dom.ts';
 import { sound } from '../ui/sound.ts';
 import type { Letter } from '../shared/letters.ts';
 import { thread, unpick } from '../ui/thread.ts';
-import { gist, list } from '../ui/words.ts';
+import { RED, gist, list, readable } from '../ui/words.ts';
 
 const root = document.getElementById('hud')!;
 
@@ -29,7 +29,7 @@ export class Tags {
       g?.players.forEach((p, i) => {
         const c = pieceOf(p.piece), money = h('b', { class: 'n' }), shops = h('div', { class: 'shops' }), passes = h('div', { class: 'passes' }), note = h('span', { class: 'note' });
         const el = h('div', { class: 'tag', craft: `felt ${c.color} r=22 stitch=#fff6e2 depth=4` },
-          h('div', { class: 'slip', craft: 'linen #fbf0d8 r=13' }, h('span', { class: 'name', style: p.name.length > 8 ? `font-size:${(1.22 * 8.4) / p.name.length}rem` : '' }, p.name), h('div', { class: 'cash' }, img('penny-any'), money)),
+          h('div', { class: 'slip', craft: 'linen #fbf0d8 r=13' }, h('span', { class: 'name', style: p.name.length > 8 ? `font-size:${(1.22 * 8.4) / p.name.length}rem` : '' }, p.name), h('div', { class: 'cash' }, money, img('penny-any'))),
           img('piece-' + p.piece, 'who'), shops, passes, note);
         (i < half ? this.a : this.b).append(el);
         this.tags.set(p.id, { el, money, shops, passes, n: -1, note });
@@ -45,6 +45,7 @@ export class Tags {
         if (t.n >= 0) { t.money.classList.remove('up', 'down'); void t.money.offsetWidth; t.money.classList.add(p.money > t.n ? 'up' : 'down'); }
         t.n = p.money;
         t.money.textContent = String(p.money);
+        t.money.classList.toggle('long', p.money > 99);
       }
       if (t.passes.childElementCount !== Math.min(2, p.tickets)) t.passes.replaceChildren(...Array.from({ length: Math.min(2, p.tickets) }, () => img('ticket', '', 'A free visit')));
       const mine = owned(g, p.id), k = mine.join();
@@ -65,7 +66,7 @@ export class Tags {
     if (!t) return;
     const f = h('i', { class: 'float ' + (n > 0 ? 'plus' : 'minus') }, (n > 0 ? '+' : '−') + Math.abs(n));
     t.el.append(f);
-    setTimeout(() => f.remove(), 1300);
+    setTimeout(() => f.remove(), 2200);
   }
 }
 
@@ -73,10 +74,10 @@ export class Tags {
 export class Banner {
   private words = h('span', { class: 'words' });
   private count = h('span', { class: 'round' });
-  private el = h('div', { class: 'banner hide', craft: 'ribbon #c9502f stitch=#fbe3b8' }, this.words, this.count);
+  private el = h('div', { class: 'banner hide', craft: `ribbon ${RED} stitch=#fbe3b8` }, this.words, this.count);
   private last = '';
   constructor() { root.append(this.el); }
-  say(text: string, color = '#c9502f', round = '') {
+  say(text: string, color = RED, round = '') {
     this.el.classList.toggle('hide', !text);
     this.count.textContent = round;
     this.count.hidden = !round;
@@ -115,7 +116,7 @@ export class Card {
     const s = SPACES[i], d = DISTRICTS[s.district!];
     this.put('offer' + i + name, () => h('div', { class: 'sheet offer', craft: `linen #fbf0d8 r=22 stitch=${d.color} depth=3` },
       img('shop-' + s.id, 'shop'),
-      h('div', { class: 'about' }, h('span', { class: 'dist', style: `color:${d.dark}` }, d.name), h('h2', {}, s.name), h('p', {}, `${name} can buy it for`), h('div', { class: 'price' }, img('penny-any'), h('b', {}, s.price)))));
+      h('div', { class: 'about' }, h('span', { class: 'dist', style: `color:${readable(d.dark)}` }, d.name), h('h2', {}, s.name), h('p', {}, `${name} can buy it for`), h('div', { class: 'price' }, img('penny-any'), h('b', {}, s.price)))));
   }
   auction(g: Game, clock: () => number) {
     const ph = g.phase;
@@ -123,7 +124,7 @@ export class Card {
     const s = SPACES[ph.i], d = DISTRICTS[s.district!];
     const fresh = this.put('auction' + ph.i + g.round + g.turn, () => h('div', { class: 'sheet auction', craft: 'linen #fbf0d8 r=22 depth=3' },
       thread(), img('shop-' + s.id, 'shop'),
-      h('div', { class: 'about' }, h('span', { class: 'dist', style: `color:${d.dark}` }, 'Who wants it?'), h('h2', {}, s.name),
+      h('div', { class: 'about' }, h('span', { class: 'dist', style: `color:${readable(d.dark)}` }, 'Who wants it?'), h('h2', {}, s.name),
         h('div', { class: 'bid' }, h('div', { class: 'coin' }, img('penny-blank'), h('b', {}, '')), h('span', { class: 'by' }))),
       h('div', { class: 'faces' })));
     const el = this.el.firstElementChild as HTMLElement, by = ph.by === null ? null : g.players.find((p) => p.id === ph.by)!;
@@ -169,9 +170,9 @@ export class Card {
     const ph = g.phase;
     if (ph.k !== 'trade') return;
     const side = (id: number, b: Bundle, taker: number) => {
-      const p = g.players.find((q) => q.id === id)!, c = pieceOf(p.piece), small = b.shops.length > 2;
-      return h('div', { class: 'side' }, h('div', { class: 'whose', craft: `felt ${c.color} r=14 stitch=#fff6e2 depth=2` }, img('piece-' + p.piece), h('b', {}, p.name)),
-        h('div', { class: 'gives' + (small ? ' many' : '') }, ...b.shops.map((i) => h('div', { class: 'good' }, img('shop-' + SPACES[i].id), h('span', { style: `color:${DISTRICTS[SPACES[i].district!].dark}` }, SPACES[i].name), finishes(g, taker, i) && img('icon-star', 'star'))), b.money > 0 && h('div', { class: 'coin' }, img('penny-blank'), h('b', {}, b.money)), !b.shops.length && !b.money && h('p', {}, 'nothing')));
+      const p = g.players.find((q) => q.id === id)!, small = b.shops.length > 2;
+      return h('div', { class: 'side' }, h('div', { class: 'whose', craft: `linen #fffaf0 r=14 depth=3` }, img('piece-' + p.piece), h('b', {}, p.name)),
+        h('div', { class: 'gives' + (small ? ' many' : '') }, ...b.shops.map((i) => h('div', { class: 'good' }, img('shop-' + SPACES[i].id), h('span', { style: `color:${readable(DISTRICTS[SPACES[i].district!].dark)}` }, SPACES[i].name), finishes(g, taker, i) && img('icon-star', 'star'))), b.money > 0 && h('div', { class: 'coin' }, img('penny-blank'), h('b', {}, b.money)), !b.shops.length && !b.money && h('p', {}, 'nothing')));
     };
     if (!this.put('trade' + ph.ends, () => h('div', { class: 'sheet trade', craft: 'linen #fbf0d8 r=22 depth=3' }, thread(), side(ph.from, ph.give, ph.to), img('icon-deal', 'arrows'), side(ph.to, ph.want, ph.from)))) return;
     const el = this.el.firstElementChild as HTMLElement, run = () => {
@@ -191,7 +192,7 @@ export class Card {
   total(n: number, at: { x: number; y: number }) {
     const f = h('b', { class: 'total', style: `left:${at.x}px;top:${at.y}px` }, n);
     root.append(f);
-    setTimeout(() => f.remove(), 1500);
+    setTimeout(() => f.remove(), 2200);
   }
   over(g: Game, again: () => void) {
     const ph = g.phase;
@@ -202,7 +203,7 @@ export class Card {
       h('div', { class: 'win' }, img('icon-crown', 'crown'), img('piece-' + best.piece, 'champ')),
       h('div', { class: 'heads' }, h('h2', { class: 'count' }, 'Counting up…'), h('h2', { class: 'winner' }, `${best.name} wins!`)),
       h('ol', {}, ...ph.rank.map((id, i) => { const p = g.players.find((q) => q.id === id)!, z = won.get(id)!; return h('li', { style: `--i:${n - 1 - i}` }, h('span', { class: 'pos' }, i + 1), img('piece-' + p.piece), h('span', { class: 'name' }, p.name, h('small', {}, z.name)), h('span', { class: 'worth' }, p.out ? 'gone home' : worth(g, id)), !p.out && img('penny-any')); })),
-      h('button', { craft: 'paint #3f8a5a r=20 stitch=#fff6e2', class: 'big', onclick: again }, 'Play again')));
+      h('button', { craft: 'paint #2c6e45 r=20 stitch=#fff6e2', class: 'big', onclick: again }, 'Play again')));
   }
 }
 /* ---------- before the game ---------- */
@@ -230,7 +231,7 @@ export class Lobby {
   private top = h('div', { class: 'crest' });
   private other: HTMLButtonElement;
   constructor(start: (l: Length) => void, other: () => void) {
-    this.go = h('button', { class: 'big go', craft: 'paint #3f8a5a r=22 stitch=#fff6e2 depth=7', onclick: () => { sound('turn'); start(this.len); } }, 'Start the game');
+    this.go = h('button', { class: 'big go', craft: 'paint #2c6e45 r=22 stitch=#fff6e2 depth=7', onclick: () => { sound('turn'); start(this.len); } }, 'Start the game');
     const pick = h('div', { class: 'lengths', role: 'radiogroup', 'aria-label': 'How long' });
     for (const [k, a, b] of [['short', 'Quick', '25 min'], ['normal', 'Usual', '45 min'], ['long', 'Long', '75 min']] as const) {
       const on = () => k === this.len;
@@ -238,7 +239,7 @@ export class Lobby {
       e.dataset.k = k;
       pick.append(e);
     }
-    this.other = h('button', { class: 'plain', craft: 'felt #e9d9b4 r=16 stitch=#c4aa7a depth=3', onclick: () => { sound('tap'); other(); } }, img('icon-screens'), 'Show a game that’s already going');
+    this.other = h('button', { class: 'soft-btn', craft: 'felt #e9d9b4 r=16 stitch=#c4aa7a depth=3', onclick: () => { sound('tap'); other(); } }, img('icon-screens'), 'Show a game that’s already going');
     this.el.append(this.top, this.who, h('div', { class: 'foot' }, pick, this.go, this.hint, this.other));
     this.el.hidden = true;
     root.append(this.el);
@@ -256,7 +257,7 @@ export class Lobby {
     const k = g.players.map((p) => p.id + p.piece + p.name + away(p.id)).join('|');
     if (this.who.dataset.k !== k) {
       this.who.dataset.k = k;
-      this.who.replaceChildren(...g.players.map((p) => h('div', { class: 'mate' + (away(p.id) ? ' away' : '') }, img('piece-' + p.piece), h('span', { craft: `felt ${pieceOf(p.piece).color} r=11 depth=2` }, h('i', {}, p.name)))),
+      this.who.replaceChildren(...g.players.map((p) => h('div', { class: 'mate' + (away(p.id) ? ' away' : '') }, img('piece-' + p.piece), h('span', { craft: `linen #fffaf0 r=11 depth=3` }, h('i', {}, p.name)))),
         ...Array.from({ length: Math.max(0, 8 - g.players.length) }, () => h('div', { class: 'mate empty' }, h('div', { class: 'gap' }))));
     }
     this.go.disabled = g.players.length < 2;
@@ -275,16 +276,16 @@ export class Door {
     this.el.hidden = false;
     this.el.replaceChildren(h('div', { class: 'sheet', craft: 'linen #fbf0d8 r=26 stitch=#d98a5c depth=4' }, ...kids));
   }
-  private plain(text: string, act: () => void, icon?: string) { return h('button', { class: 'plain', craft: 'felt #e9d9b4 r=16 stitch=#c4aa7a depth=3', onclick: () => { sound('tap'); act(); } }, icon ? img(icon) : null, text); }
+  private plain(text: string, act: () => void, icon?: string) { return h('button', { class: 'soft-btn', craft: 'felt #e9d9b4 r=16 stitch=#c4aa7a depth=3', onclick: () => { sound('tap'); act(); } }, icon ? img(icon) : null, text); }
   /** `here` is the town already on this screen. */
   show(rooms: { code: string; names: string[]; playing: boolean }[], here: { code: string; invite: string } | null, open: (code: string) => void, fresh: () => void) {
     const again = () => this.show(rooms, here, open, fresh);
     this.sheet(img('logo', 'logo', 'Tuppenny Town'), h('h2', {}, here ? 'Around town' : 'Games in town'),
       h('div', { class: 'rooms' }, ...rooms.filter((r) => r.code !== here?.code).map((r) => h('button', { craft: 'wood #dcae74 r=16 depth=5', onclick: () => open(r.code) }, h('b', {}, r.names.length ? list(r.names) : 'An empty town'), h('span', {}, r.playing ? 'Carry on' : 'Waiting to start')))),
-      here ? h('button', { class: 'big', craft: 'paint #3f8a5a r=20 stitch=#fff6e2 depth=6', onclick: () => { sound('tap'); this.hide(); } }, 'Back to the board') : null,
+      here ? h('button', { class: 'big', craft: 'paint #2c6e45 r=20 stitch=#fff6e2 depth=6', onclick: () => { sound('tap'); this.hide(); } }, 'Back to the board') : null,
       here ? this.plain('Show this board on another screen too', () => this.share(here.code, here.invite, again), 'icon-screens') : null,
       this.plain('Show a board from another screen here', () => this.type(open, again), 'icon-screens'),
-      here ? this.plain('Start a new game', fresh) : h('button', { class: 'big', craft: 'paint #c9502f r=20 stitch=#fff6e2 depth=6', onclick: fresh }, 'Start a new game'));
+      here ? this.plain('Start a new game', fresh) : h('button', { class: 'big', craft: 'paint #b0401f r=20 stitch=#fff6e2 depth=6', onclick: fresh }, 'Start a new game'));
   }
   /** How to get this same board up on a second tablet, laptop or television. */
   share(code: string, invite: string, back: () => void) {

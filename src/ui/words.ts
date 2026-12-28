@@ -19,3 +19,14 @@ export function gist(l: Letter): { pic: string; sum: string } {
   return { pic: s.kind === 'shop' ? 'shop-' + s.id : 'spot-' + s.kind, sum: '' };
 }
 export const list = (a: string[]) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+
+/** The ribbon's own red, when it is nobody's colour. */
+export const RED = '#a63a1c';
+/** The same colour, dark enough to read cream on it, or it on cream. */
+export function readable(hex: string, want = 7): string {
+  const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), n = parseInt(hex.slice(1), 16);
+  let c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255);
+  const cream = 0.929;
+  while ((cream + 0.05) / (0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]) + 0.05) < want) c = c.map((v) => v * 0.96);
+  return '#' + c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+}

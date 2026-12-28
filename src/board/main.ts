@@ -1,6 +1,6 @@
 import '@fontsource-variable/fredoka';
 import { LETTERS } from '../shared/letters.ts';
-import { current, type Event, type Game } from '../shared/game.ts';
+import { current, walking, type Event, type Game } from '../shared/game.ts';
 import { SPACES, pieceOf } from '../shared/town.ts';
 import { lerp } from '../shared/rng.ts';
 import { CODE, type FromServer } from '../shared/wire.ts';
@@ -14,7 +14,7 @@ import { Actors } from './actors.ts';
 import { Banner, Card, Door, Lobby, Tags } from './hud.ts';
 import { Stage } from './stage.ts';
 import { Town } from './town.ts';
-import { STAGES } from '../ui/words.ts';
+import { RED, STAGES, readable } from '../ui/words.ts';
 import { SPOTS } from './track.ts';
 import * as THREE from 'three';
 
@@ -62,10 +62,10 @@ function layout() {
   document.body.classList.toggle('lobby', inLobby);
   stage.elevation = tall ? 65 : 61;
   if (inLobby) Object.assign(frame, tall ? { x: rem * 0.4, y: rem * 14.2, w: W - rem * 0.8, h: H - rem * 31 } : { x: rem * 28.4, y: rem * 0.6, w: W - rem * 29, h: H - rem * 1.2 });
-  else if (tall) Object.assign(frame, { x: rem * 0.3, y: rem * 12.5, w: W - rem * 0.6, h: H - rem * 29 });
+  else if (tall) Object.assign(frame, { x: rem * 0.3, y: rem * 13.8, w: W - rem * 0.6, h: H - rem * 32 });
   else {
     // Up to four tags fit in the corners the round hoop leaves free. More need a column each side.
-    const side = n > 4 ? rem * 11.4 : rem * 6.5;
+    const side = n > 4 ? rem * 11.9 : rem * 6.5;
     Object.assign(frame, { x: side, y: rem * 0.3, w: W - side * 2, h: H - rem * 1.6 });
   }
 }
@@ -79,7 +79,7 @@ addEventListener('resize', () => { layout(); still = true; stage.resize(); });
 
 /* ---------- the story so far ---------- */
 const name = (id: number, g: Game) => g.players.find((p) => p.id === id)?.name ?? '';
-const colour = (id: number, g: Game) => { const p = g.players.find((x) => x.id === id); return p ? pieceOf(p.piece).dark : '#c9502f'; };
+const colour = (id: number, g: Game) => { const p = g.players.find((x) => x.id === id); return p ? readable(pieceOf(p.piece).dark) : RED; };
 const roundText = (g: Game) => (g.round ? `${Math.min(g.round, g.rounds)} of ${g.rounds}` : '');
 const purse = (p: number | 'town' | 'well', e: Extract<Event, { t: 'pay' }>) => {
   if (typeof p === 'number') { const s = tags.spot(p); return stage.toWorld(s.x, s.y, 2.2); }
@@ -98,20 +98,20 @@ const replay = new Replay(
       case 'roll': {
         actors.turn(null);
         say(`${name(e.p, v)} rolls…`, e.p);
-        actors.roll(e.d, ms * 0.68, tags.spot(e.p));
-        setTimeout(() => { say(`${name(e.p, v)} rolled ${e.d[0] + e.d[1]}`, e.p); const s = stage.toScreen(new THREE.Vector3(town.green.x, 1.2, town.green.z - 1.0)); card.total(e.d[0] + e.d[1], s); }, ms * 0.7);
+        actors.roll(e.d, ms * 0.6, tags.spot(e.p));
+        setTimeout(() => { say(`${name(e.p, v)} rolled ${e.d[0] + e.d[1]}`, e.p); const s = stage.toScreen(new THREE.Vector3(town.green.x, 1.2, town.green.z - 1.0)); card.total(e.d[0] + e.d[1], s); }, ms * 0.62);
         break;
       }
       case 'move':
         if (e.how === 'dash') say(`Off goes ${name(e.p, v)}!`, e.p);
         if (e.how === 'gust') say(`Whoosh! ${name(e.p, v)} blows along ${e.steps}`, e.p);
-        actors.hop(e.p, e.from, e.steps, ms, e.how, () => {});
-        setTimeout(() => say(SPACES[(e.from + e.steps) % SPACES.length].name, e.p), ms - 200);
+        actors.hop(e.p, e.from, e.steps, walking(ms), e.how, () => {});
+        setTimeout(() => say(SPACES[(e.from + e.steps) % SPACES.length].name, e.p), walking(ms) - 150);
         break;
       case 'pay': {
-        actors.pay(purse(e.from, e), purse(e.to, e), e.n, ms);
+        actors.pay(purse(e.from, e), purse(e.to, e), e.n, ms * 0.6);
         if (typeof e.from === 'number') tags.float(e.from, -e.n);
-        if (typeof e.to === 'number') { const to = e.to; setTimeout(() => tags.float(to, e.n), ms * 0.75); }
+        if (typeof e.to === 'number') { const to = e.to; setTimeout(() => tags.float(to, e.n), ms * 0.45); }
         if (e.why === 'rent') say(typeof e.to === 'number' ? `${name(e.from as number, v)} pays ${name(e.to, v)} ${e.n}` : `${name(e.from as number, v)} pays ${e.n}`, e.from as number);
         else if (e.why === 'toll') say(`${name(e.from as number, v)} pays ${e.n} to cross`, e.from as number);
         else if (e.why === 'well') say(`${name(e.to as number, v)} empties the well: ${e.n}!`, e.to as number);
@@ -134,7 +134,7 @@ const replay = new Replay(
       case 'fresh': say(`${name(e.p, v)} has lost everything!`, e.p); sound('sad'); break;
       case 'last': say('Last time round!'); card.last(); sound('bell'); break;
       case 'out': say(`${name(e.p, v)} has gone home`, e.p); sound('sad'); break;
-      case 'over': setTimeout(() => sound('win'), v.players.length * 650 + 500); break;
+      case 'over': setTimeout(() => sound('win'), v.players.length * 1100 + 500); break;
     }
     // Shops go up and pieces change hands when the step has been seen, so draw just after it is applied.
     queueMicrotask(() => { if (replay.view) { const g = replay.view; for (const i of e.t === 'sold' || e.t === 'back' || e.t === 'built' ? [e.i] : e.t === 'swap' ? [...e.give, ...e.want] : []) actors.lot(i, g.lots[i].owner, g.lots[i].level, g); tags.show(replay.view, current(replay.view)?.id ?? null, online); } });
@@ -157,7 +157,7 @@ function rest(g: Game) {
   else if (ph.k === 'auction') { card.now = g; card.auction(g, () => Date.now() + skew); banner.say(ph.by === null ? 'Bid on your phones' : `${name(ph.by, g)} bids ${ph.bid}`, ph.by === null ? undefined : colour(ph.by, g), roundText(g)); }
   else if (ph.k === 'trade') { card.now = g; card.trade(g, () => Date.now() + skew); banner.say(`${name(ph.from, g)} asks ${name(ph.to, g)} to swap`, colour(ph.from, g), roundText(g)); }
   else if (ph.k === 'debt') { card.debt(g); banner.say(`${name(ph.who, g)} must sell something`, colour(ph.who, g), roundText(g)); }
-  else if (ph.k === 'over') { card.over(g, () => line.say({ t: 'again' })); banner.say('What a day!', '#c9502f'); if (!actors.party) { const wait = g.players.length * 650 + 500; setTimeout(() => { if (replay.view?.phase.k === 'over') actors.confetti(); }, wait); } }
+  else if (ph.k === 'over') { card.over(g, () => line.say({ t: 'again' })); banner.say('What a day!', RED); if (!actors.party) { const wait = g.players.length * 1100 + 500; setTimeout(() => { if (replay.view?.phase.k === 'over') actors.confetti(); }, wait); } }
   else { card.hide(); banner.say(''); }
 }
 

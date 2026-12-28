@@ -319,7 +319,7 @@ export function act(g: Game, who: number, m: Intent, w: World): Event[] | null {
     case 'start':
       if (ph.k !== 'lobby' || g.players.length < 2) return null;
       g.round = 1;
-      g.rounds = Math.max(5, Math.round(Math.min(60, Math.max(12, 140 / g.players.length)) * LENGTHS[m.len]));
+      g.rounds = Math.max(5, Math.round(Math.min(60, Math.max(12, 125 / g.players.length)) * LENGTHS[m.len]));
       g.turn = 0;
       g.phase = { k: 'roll' };
       out.push({ t: 'start' }, { t: 'turn', p: current(g).id, round: 1 });
@@ -431,31 +431,33 @@ export function act(g: Game, who: number, m: Intent, w: World): Event[] | null {
   }
 }
 
-/** How long each happening takes on the board, in ms. Phones wait this long before they ask for anything. */
+/** How long each happening takes on the board, in ms: time to see it, then time for a child to read it. Phones wait this long before they ask for anything. */
 export function beat(e: Event): number {
   switch (e.t) {
-    case 'roll': return 1900;
-    case 'move': return 380 + e.steps * (e.how === 'dash' ? 95 : 210);
-    case 'pay': return e.why === 'gate' ? 650 : 900;
-    case 'sold': return 1100;
-    case 'letter': return 2600;
-    case 'turn': return 350;
-    case 'out': return 1600;
-    case 'auction': return 700;
-    case 'debt': return 600;
-    case 'rest': return 700;
-    case 'unsold': return 700;
-    case 'back': return 500;
-    case 'built': return e.down ? 600 : 1300;
-    case 'ticket': return 1100;
-    case 'trade': return 500;
-    case 'swap': return 1700;
-    case 'refuse': return 1100;
-    case 'fresh': return 1700;
-    case 'last': return 1900;
+    case 'roll': return 3000;
+    case 'move': return 1600 + e.steps * (e.how === 'dash' ? 140 : 320);
+    case 'pay': return e.why === 'gate' ? 1700 : 2400;
+    case 'sold': return 2400;
+    case 'letter': return 5200;
+    case 'turn': return 900;
+    case 'out': return 2600;
+    case 'auction': return 1600;
+    case 'debt': return 1800;
+    case 'rest': return 1900;
+    case 'unsold': return 1900;
+    case 'back': return 1000;
+    case 'built': return e.down ? 1500 : 2400;
+    case 'ticket': return 2800;
+    case 'trade': return 900;
+    case 'swap': return 3200;
+    case 'refuse': return 2200;
+    case 'fresh': return 3000;
+    case 'last': return 3400;
     default: return 0;
   }
 }
+/** The walking part of a move. What is left of it is for looking at where you have landed. */
+export const walking = (ms: number) => ms - Math.min(1200, ms * 0.35);
 export const beats = (list: Event[]) => list.reduce((a, e) => a + beat(e), 0);
 
 /** Everybody goes home with a prize, whoever won. */

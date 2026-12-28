@@ -25,9 +25,9 @@ b, h2 { font-weight: 600; }
 @keyframes down { 25% { transform: translateX(-5px); color: #b8331f; } 60% { transform: translateX(4px); color: #b8331f; } }
 
 /* ---- wallet ---- */
-.wallet { flex: none; position: relative; padding-top: 44px; margin: 0 -2px; }
-.coins { position: absolute; left: 20px; right: 16px; top: 0; height: 74px; display: flex; gap: 2px; }
-.stack { position: relative; width: 58px; height: 60px; flex: 0 1 58px; }
+.wallet { flex: none; position: relative; padding-top: 74px; margin: 0 -2px; }
+.coins { position: absolute; left: 20px; right: 16px; top: 0; height: 72px; display: flex; align-items: flex-end; gap: 2px; }
+.stack { position: relative; width: 58px; height: 72px; flex: 0 1 58px; }
 .stack img { position: absolute; width: 58px; left: 0; filter: drop-shadow(0 2px 1px rgb(40 20 10 / 0.35)); animation: clink 0.35s cubic-bezier(0.3, 1.7, 0.5, 1); }
 @keyframes clink { from { transform: translateY(-22px); opacity: 0; } }
 .pouch { padding: 15px 0 12px; }
@@ -162,7 +162,7 @@ button > b { font-size: 22px; }
 .better:disabled { opacity: 0.6; }
 
 /* ---- swapping ---- */
-.tickets { position: absolute; right: 12px; top: -6px; display: flex; }
+.tickets { position: absolute; right: 12px; top: 14px; display: flex; }
 .tickets img { width: 74px; margin-left: -40px; rotate: 5deg; filter: drop-shadow(0 2px 2px rgb(40 20 10 / 0.35)); animation: land 0.45s cubic-bezier(0.3, 1.7, 0.5, 1); }
 h3 { font-weight: 700; font-size: 20px; }
 .trays { width: 100%; display: grid; gap: 12px; }
@@ -256,7 +256,7 @@ dl { width: 80%; display: grid; grid-template-columns: 1fr auto; font-size: 20px
 .cover.bye { opacity: 0; transition: opacity 0.2s; }
 
 /* While there is something to decide, the wallet tucks itself away. */
-.act:is([data-k='buy'], [data-k='auction'], [data-k='debt'], [data-k='build'], [data-k='who'], [data-k='swap'], [data-k='trade']) + .wallet { padding-top: 40px; margin-bottom: -96px; }
+.act:is([data-k='buy'], [data-k='auction'], [data-k='debt'], [data-k='build'], [data-k='who'], [data-k='swap'], [data-k='trade']) + .wallet { padding-top: 74px; margin-bottom: -108px; }
 .act:is([data-k='over'], [data-k='swap'], [data-k='trade']) + .wallet { display: none; }
 .wallet { transition: margin 0.35s cubic-bezier(0.3, 1.2, 0.5, 1); }
 
@@ -266,7 +266,7 @@ dl { width: 80%; display: grid; grid-template-columns: 1fr auto; font-size: 20px
   .board { height: 68px; } .swatch { width: 60px; height: 54px; } .me { width: 68px; height: 74px; }
   .cash .n { font-size: 31px; }
   .deeds { min-height: 76px; } .mini { height: 78px; width: 84px; } .mini .mname { display: none; } .band { height: 12px; }
-  .wallet { padding-top: 34px; } .pouch { padding: 10px 0 6px; }
+  .wallet { padding-top: 70px; } .pouch { padding: 10px 0 6px; }
   .deed .shop { max-height: 21dvh; margin: -12px auto -14px; } .deed .tip { display: none; } .deed h2 { font-size: 26px; } .deed .story { font-size: 15px; margin: 0 8px 4px; }
   .head { height: 40px; }
   .main { min-height: 58px; } .other { min-height: 50px; } .two { gap: 12px; }
