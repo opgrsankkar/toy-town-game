@@ -10,6 +10,8 @@ export interface Peer {
   /** A player's number, or null for a tablet (or a phone that hasn't sat down yet). */
   seat: number | null;
   token: string | null;
+  /** The address it came from. */
+  who: string;
 }
 interface Saved {
   v: 1;
@@ -17,8 +19,12 @@ interface Saved {
   game: Game;
   tokens: Record<string, number>;
   touched: number;
+  by?: string;
 }
-export const MAX_ROOMS = 24;
+export const MAX_ROOMS = 60;
+/** One address can't use up the whole server, or go through the codes until one opens. */
+export const MAX_EACH = 4;
+const WRONG_CODES = 20;
 export const MAX_PEERS = 24;
 const IDLE_MS = 6 * 3600e3;
 /** How long a phone may be missing before its turn is taken for it. */
@@ -32,8 +38,11 @@ export class Room {
   touched = Date.now();
   gone = new Map<number, number>();
   dirty = false;
-  constructor(code: string) {
+  /** The address that opened it. */
+  by: string;
+  constructor(code: string, by = '') {
     this.code = code;
+    this.by = by;
   }
   online() {
     return [...new Set([...this.peers].map((p) => p.seat).filter((s): s is number => s !== null))];
@@ -50,6 +59,8 @@ export class Town {
   rooms = new Map<string, Room>();
   private dir: string | null;
   private die: () => number;
+  private wrong = new Map<string, number>();
+  private minute = Date.now();
   constructor(dir: string | null, die: () => number = () => randomInt(1, 7)) {
     this.dir = dir;
     this.die = die;
@@ -69,7 +80,7 @@ export class Town {
           rmSync(join(dir, f));
           continue;
         }
-        const r = new Room(s.code);
+        const r = new Room(s.code, s.by);
         r.game = s.game;
         r.tokens = new Map(Object.entries(s.tokens));
         r.touched = s.touched;
@@ -87,7 +98,7 @@ export class Town {
     if (!this.dir) return;
     for (const r of this.rooms.values()) {
       if (!r.dirty) continue;
-      const s: Saved = { v: 1, code: r.code, game: r.game, tokens: Object.fromEntries(r.tokens), touched: r.touched };
+      const s: Saved = { v: 1, code: r.code, game: r.game, tokens: Object.fromEntries(r.tokens), touched: r.touched, by: r.by };
       const f = join(this.dir, `${r.code}.json`);
       try {
         writeFileSync(f + '.tmp', JSON.stringify(s), { mode: 0o600 });
@@ -110,6 +121,10 @@ export class Town {
   /** Every second or so: ends auctions, moves on past missing players, clears old rooms, saves. */
   beat() {
     const now = Date.now();
+    if (now - this.minute > 60e3) {
+      this.minute = now;
+      this.wrong.clear();
+    }
     for (const r of this.rooms.values()) {
       if (now - r.touched > (r.game.phase.k === 'lobby' && !r.peers.size ? 600e3 : IDLE_MS)) {
         this.drop(r);
@@ -137,8 +152,20 @@ export class Town {
     r.all(ev);
   }
 
-  list(): RoomInfo[] {
-    return [...this.rooms.values()].filter((r) => r.game.players.length || r.peers.size).sort((a, b) => b.touched - a.touched).slice(0, 8).map((r) => ({ code: r.code, names: r.game.players.map((p) => p.name), playing: r.game.phase.k !== 'lobby' }));
+  /** Only the towns opened from the same address: codes and names are nobody else's business. */
+  list(who: string): RoomInfo[] {
+    return [...this.rooms.values()].filter((r) => r.by === who && (r.game.players.length || r.peers.size)).sort((a, b) => b.touched - a.touched).slice(0, 8).map((r) => ({ code: r.code, names: r.game.players.map((p) => p.name), playing: r.game.phase.k !== 'lobby' }));
+  }
+  /** Looks up a code. Null when this address has tried too many wrong ones, and has been told to wait. */
+  private find(p: Peer, code: string) {
+    const n = this.wrong.get(p.who) ?? 0;
+    if (n >= WRONG_CODES) {
+      p.send({ t: 'no', why: 'Too many wrong codes. Wait a minute.' });
+      return null;
+    }
+    const r = this.rooms.get(code);
+    if (!r) this.wrong.set(p.who, n + 1);
+    return r;
   }
   private enter(p: Peer, r: Room) {
     if (p.room === r) return true;
@@ -166,32 +193,36 @@ export class Town {
   hear(p: Peer, m: Hello | Intent) {
     switch (m.t) {
       case 'ping': return p.send({ t: 'pong' });
-      case 'rooms': return p.send({ t: 'rooms', rooms: this.list() });
+      case 'rooms': return p.send({ t: 'rooms', rooms: this.list(p.who) });
       case 'open': {
-        if (this.rooms.size >= MAX_ROOMS) {
-          // Make space by clearing an empty lobby that nobody is looking at.
-          const old = [...this.rooms.values()].filter((r) => !r.peers.size && r.game.phase.k === 'lobby').sort((a, b) => a.touched - b.touched)[0];
+        const all = [...this.rooms.values()], mine = all.filter((r) => r.by === p.who), crowd = mine.length >= MAX_EACH ? mine : all.length >= MAX_ROOMS ? all : null;
+        if (crowd) {
+          // Make space by clearing a town nobody is looking at: an unstarted or finished one first, then one of your own.
+          const idle = crowd.filter((r) => !r.peers.size).sort((a, b) => a.touched - b.touched);
+          const old = idle.find((r) => r.game.phase.k === 'lobby' || r.game.phase.k === 'over') ?? (crowd === mine ? idle[0] : undefined);
           if (!old) return p.send({ t: 'no', why: 'There are too many games running. Finish one first.' });
           this.drop(old);
         }
         let code = '';
         do code = makeCode((n) => randomInt(n));
         while (this.rooms.has(code));
-        const r = new Room(code);
+        const r = new Room(code, p.who);
         r.dirty = true;
         this.rooms.set(code, r);
         if (this.enter(p, r)) r.tell(p);
         return;
       }
       case 'board': {
-        const r = m.room ? this.rooms.get(m.room) : undefined;
+        const r = m.room ? this.find(p, m.room) : undefined;
+        if (r === null) return;
         if (!r) return p.send({ t: 'gone' });
         p.seat = null;
         if (this.enter(p, r)) r.tell(p);
         return;
       }
       case 'join': {
-        const r = this.rooms.get(m.room);
+        const r = this.find(p, m.room);
+        if (r === null) return;
         if (!r) return p.send({ t: 'gone' });
         if (!this.enter(p, r)) return;
         const seat = m.token ? r.tokens.get(m.token) : undefined;

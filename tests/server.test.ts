@@ -10,22 +10,22 @@ import { serve } from '../src/server/index.ts';
 import { cleanName, parse, type FromServer } from '../src/shared/wire.ts';
 
 const KEY = 'correct-horse-battery';
-async function open(dataDir: string | null = null) {
+async function open(dataDir: string | null = null, key: string | null = KEY) {
   const dist = mkdtempSync(join(tmpdir(), 'tt-'));
   mkdirSync(join(dist, 'assets'));
   writeFileSync(join(dist, 'index.html'), 'BOARD');
   writeFileSync(join(dist, 'phone.html'), 'PHONE');
   writeFileSync(join(dist, 'assets/a.js'), '1');
-  const app = serve({ key: KEY, dataDir, dist, secure: false });
+  const app = serve({ key, dataDir, dist, secure: false });
   await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
   const port = (app.server.address() as AddressInfo).port, url = `http://127.0.0.1:${port}`;
   const d = await fetch(url + '/door', { method: 'POST', body: KEY });
-  const cookie = d.headers.get('set-cookie')!.split(';')[0];
+  const cookie = (d.headers.get('set-cookie') ?? '').split(';')[0];
   return { app, port, url, cookie };
 }
 type State = Extract<FromServer, { t: 'state' }>;
-async function client(port: number, cookie: string) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { cookie } }), got: FromServer[] = [];
+async function client(port: number, cookie: string, from = '192.0.2.5') {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { cookie, 'x-forwarded-for': from } }), got: FromServer[] = [];
   ws.on('message', (d) => got.push(JSON.parse(d.toString())));
   await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
   ws.on('error', () => {});
@@ -163,10 +163,12 @@ test('a phone and a tablet get back in, even after the server restarts', async (
   assert.equal((await t2.until('state')).code, code);
   await s.app.stop();
 });
-test('there is a limit to how many games can be open', async () => {
-  const { app, port, cookie } = await open();
-  const all = [];
-  for (let i = 0; i < 24; i++) {
+test('one address can only keep a few towns, and never pushes out anybody else', async () => {
+  const { app, port, cookie } = await open(null, null);
+  const other = await client(port, cookie, '192.0.2.9');
+  other.say({ t: 'open' });
+  const theirs = (await other.until('state')).code, all = [];
+  for (let i = 0; i < 4; i++) {
     const c = await client(port, cookie);
     c.say({ t: 'open' });
     await c.until('state');
@@ -175,6 +177,36 @@ test('there is a limit to how many games can be open', async () => {
   const c = await client(port, cookie);
   c.say({ t: 'open' });
   assert.match((await c.until('no')).why, /too many/);
+  all[0].ws.close();
+  await new Promise((r) => setTimeout(r, 60));
+  c.say({ t: 'open' });
+  await c.until('state');
+  assert.equal(app.town.rooms.size, 5);
+  assert.ok(app.town.rooms.has(theirs));
+  await app.stop();
+});
+test('without a passphrase anyone gets in, but strangers cannot find a town or its players', async () => {
+  const { app, port, url } = await open(null, null);
+  assert.equal(await (await fetch(url + '/')).text(), 'BOARD');
+  assert.equal(await (await fetch(url + '/invite')).text(), '');
+  const home = await client(port, '', '192.0.2.1'), phone = await client(port, '', '192.0.2.2'), stranger = await client(port, '', '192.0.2.3');
+  home.say({ t: 'open' });
+  const { code } = await home.until('state');
+  phone.say({ t: 'join', room: code });
+  await phone.until('state');
+  phone.say({ t: 'seat', name: 'Olive' });
+  await home.until('state', (m) => m.game.players.length === 1);
+  stranger.say({ t: 'rooms' });
+  assert.deepEqual((await stranger.until('rooms')).rooms, []);
+  home.say({ t: 'rooms' });
+  assert.equal((await home.until('rooms')).rooms[0].code, code);
+  // Going through the codes is stopped after twenty wrong ones, even if the next is right.
+  for (let i = 0; i < 20; i++) stranger.say({ t: 'join', room: code === 'AAAA' ? 'BBBB' : 'AAAA' });
+  await stranger.until('gone');
+  await new Promise((r) => setTimeout(r, 1200));
+  stranger.say({ t: 'join', room: code });
+  assert.match((await stranger.until('no')).why, /wrong codes/);
+  assert.ok(!stranger.got.some((m) => m.t === 'state'));
   await app.stop();
 });
 test('names are tidied', () => {

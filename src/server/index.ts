@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -9,7 +9,8 @@ import { GATE } from './gate.ts';
 import { Town, type Peer } from './rooms.ts';
 
 export interface Options {
-  key: string;
+  /** The passphrase, or null for a town anyone may walk into. */
+  key: string | null;
   dataDir: string | null;
   dist: string;
   /** Extra origins that may open a socket, besides the address the page came from. */
@@ -17,7 +18,7 @@ export interface Options {
 }
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream' };
 const COOKIE = 'tuppenny';
-const LIMITS = { bytes: 1024, perSecond: 12, burst: 30, sockets: 150, socketsPerHost: 40, tries: 10, triesAll: 60 };
+const LIMITS = { bytes: 1024, perSecond: 12, burst: 30, sockets: 400, socketsPerHost: 40, tries: 10, triesAll: 60 };
 
 const same = (a: string, b: string) => {
   const x = createHmac('sha256', 'cmp').update(a).digest(), y = createHmac('sha256', 'cmp').update(b).digest();
@@ -27,20 +28,22 @@ const same = (a: string, b: string) => {
 const host = (q: IncomingMessage) => String(q.headers['x-forwarded-for'] ?? '').split(',').pop()!.trim() || q.socket.remoteAddress || '?';
 
 export function serve(o: Options) {
-  if (o.key.length < 8) throw new Error('TOWN_KEY must be at least 8 characters');
+  if (o.key !== null && o.key.length < 8) throw new Error('TOWN_KEY must be at least 8 characters');
   const town = new Town(o.dataDir), dist = resolve(o.dist);
+  const secret = o.key ?? randomBytes(24).toString('base64url');
   // The cookie is made from the passphrase but can't be turned back into it.
-  const pass = createHmac('sha256', o.key).update('tuppenny-town door v1').digest('base64url');
+  const pass = createHmac('sha256', secret).update('tuppenny-town door v1').digest('base64url');
   // The link in the tablet's QR code opens the door too, without giving the passphrase away.
-  const invite = createHmac('sha256', o.key).update('tuppenny-town invite v1').digest('base64url').slice(0, 24);
+  const invite = o.key === null ? '' : createHmac('sha256', secret).update('tuppenny-town invite v1').digest('base64url').slice(0, 24);
   const allowed = (q: IncomingMessage) => {
+    if (o.key === null) return true;
     const c = (q.headers.cookie ?? '').split(/;\s*/).find((x) => x.startsWith(COOKIE + '='));
     if (c && same(c.slice(COOKIE.length + 1), pass)) return true;
     const a = q.headers.authorization ?? '';
-    return a.startsWith('Bearer ') && same(a.slice(7), o.key);
+    return a.startsWith('Bearer ') && same(a.slice(7), secret);
   };
   const HEAD = {
-    'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   };
 
@@ -49,6 +52,7 @@ export function serve(o: Options) {
   const minute = setInterval(() => ((tries = new Map()), (all = 0)), 60e3);
 
   const door = (q: IncomingMessage, r: ServerResponse) => {
+    if (o.key === null) return void r.writeHead(204, HEAD).end();
     const who = host(q);
     // When strangers are guessing from many addresses, somebody who hasn't got it wrong yet still gets a try.
     const full = () => { const had = tries.get(who) ?? 0; return had >= LIMITS.tries || (all >= LIMITS.triesAll && had > 0); };
@@ -65,7 +69,7 @@ export function serve(o: Options) {
       // Asked again here, or many guesses sent at the same moment would all slip past.
       if (full()) return wait();
       const said = body.trim();
-      if (!same(said, o.key) && !same(said, invite)) {
+      if (!same(said, secret) && !same(said, invite)) {
         tries.set(who, (tries.get(who) ?? 0) + 1);
         all++;
         return void r.writeHead(403, HEAD).end();
@@ -130,7 +134,7 @@ export function serve(o: Options) {
     alive.add(ws);
     let tokens = LIMITS.burst, last = Date.now(), strikes = 0;
     const peer: Peer = {
-      room: null, seat: null, token: null,
+      room: null, seat: null, token: null, who,
       send: (m) => {
         // A phone that has stopped reading is cut off rather than filling memory.
         if (ws.readyState !== ws.OPEN) return;
@@ -192,11 +196,13 @@ export function serve(o: Options) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const key = process.env.TOWN_KEY ?? (process.env.TOWN_KEY_FILE ? readFileSync(process.env.TOWN_KEY_FILE, 'utf8').trim() : '');
-  if (!key) {
-    console.error('TOWN_KEY is not set, so the town stays shut.');
+  // Leaving the passphrase out has to be said in so many words, never the result of a missing file.
+  const free = process.env.TOWN_OPEN === 'yes' && !key;
+  if (!key && !free) {
+    console.error('Set TOWN_KEY to a passphrase, or TOWN_OPEN=yes to let anyone in.');
     process.exit(1);
   }
-  const app = serve({ key, dataDir: process.env.DATA_DIR ?? './data', dist: process.env.DIST ?? join(import.meta.dirname, '../../dist'), secure: process.env.INSECURE_COOKIE !== '1' });
+  const app = serve({ key: free ? null : key, dataDir: process.env.DATA_DIR ?? './data', dist: process.env.DIST ?? join(import.meta.dirname, '../../dist'), secure: process.env.INSECURE_COOKIE !== '1' });
   const port = Number(process.env.PORT ?? 3000);
   app.server.listen(port, () => console.log(`Tuppenny Town is open on port ${port}, with ${app.town.rooms.size} saved games.`));
   for (const s of ['SIGTERM', 'SIGINT'] as const) process.on(s, () => void app.stop().then(() => process.exit(0)));
