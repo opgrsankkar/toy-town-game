@@ -10,6 +10,7 @@ import { h, img, stayAwake, store } from '../ui/dom.ts';
 import { Line } from '../ui/net.ts';
 import { Replay } from '../ui/replay.ts';
 import { hush, isMuted, setMuted, sound } from '../ui/sound.ts';
+import { Camera } from './camera.ts';
 import { Actors } from './actors.ts';
 import { Banner, Card, Door, Lobby, Tags } from './hud.ts';
 import { Stage } from './stage.ts';
@@ -22,6 +23,8 @@ await loadFonts();
 startCraft();
 stayAwake();
 const stage = new Stage(document.getElementById('town') as HTMLCanvasElement);
+const camera = new Camera();
+stage.renderer.domElement.addEventListener('click', () => camera.skip());
 const q = new URLSearchParams(location.search).get('q');
 if (q === 'high' || q === 'medium' || q === 'low') { stage.autoQuality = false; stage.setQuality(q); }
 const town = new Town(), actors = new Actors(stage, town);
@@ -70,8 +73,9 @@ function layout() {
   }
 }
 function placeCard() {
-  const a = stage.toScreen(new THREE.Vector3(0.1, 0, 0.75)), l = stage.toScreen(new THREE.Vector3(-4.75, 0, 0.6)), r = stage.toScreen(new THREE.Vector3(4.75, 0, 0.6));
-  card.el.style.cssText = `left:${a.x}px;top:${a.y}px;--w:${Math.max(250, r.x - l.x)}px`;
+  // Reading cards belong to the table. Keep their type size and centre stable during a shot.
+  const f = stage.frame, rem = parseFloat(document.documentElement.style.fontSize);
+  card.el.style.cssText = `left:${f.x + f.w / 2}px;top:${f.y + f.h / 2}px;--w:${Math.max(250, Math.min(f.w * 0.88, rem * 22))}px`;
   document.body.style.setProperty('--hoop-x', `${frame.x + frame.w / 2}px`);
   document.body.style.setProperty('--hoop-b', `${(1 - stage.hoop().y1) * innerHeight}px`);
 }
@@ -86,36 +90,44 @@ const purse = (p: number | 'town' | 'well', e: Extract<Event, { t: 'pay' }>) => 
   if (p === 'well') return new THREE.Vector3(SPOTS[WELL].plot.x, 0.9, SPOTS[WELL].plot.z);
   if (e.why === 'gate') return new THREE.Vector3(SPOTS[0].plot.x, 0.8, SPOTS[0].plot.z);
   if (e.i !== undefined) return new THREE.Vector3(SPOTS[e.i].plot.x, 0.5, SPOTS[e.i].plot.z);
-  return new THREE.Vector3(-0.35, 1.2, -1.2);
+  return new THREE.Vector3(town.hall.x, 1.5, town.hall.z);
 };
 const replay = new Replay(
   (e, ms, v) => {
     const say = (t: string, id?: number) => banner.say(t, id === undefined ? undefined : colour(id, v), roundText(v));
     if (e.t !== 'bid') { if (!['pay', 'letter', 'ticket', 'last'].includes(e.t)) card.hide(); }
+    if (['auction', 'trade', 'debt', 'over', 'start'].includes(e.t)) camera.home();
     switch (e.t) {
       case 'start': actors.clearConfetti(); layout(); break;
-      case 'turn': say(`${name(e.p, v)}’s turn`, e.p); actors.turn(e.p); sound('turn'); break;
+      case 'turn': camera.home(); say(`${name(e.p, v)}’s turn`, e.p); actors.turn(e.p); sound('turn'); break;
       case 'roll': {
         actors.turn(null);
         say(`${name(e.p, v)} rolls…`, e.p);
+        camera.roll(town.green, actors.at(e.p), ms);
         actors.roll(e.d, ms * 0.6, tags.spot(e.p));
-        setTimeout(() => { say(`${name(e.p, v)} rolled ${e.d[0] + e.d[1]}`, e.p); const s = stage.toScreen(new THREE.Vector3(town.green.x, 1.2, town.green.z - 1.0)); card.total(e.d[0] + e.d[1], s); }, ms * 0.62);
+        setTimeout(() => { say(`${name(e.p, v)} rolled ${e.d[0] + e.d[1]}`, e.p); card.total(e.d[0] + e.d[1], () => stage.toScreen(new THREE.Vector3(town.green.x, 1.2, town.green.z - 1.0))); }, ms * 0.62);
         break;
       }
       case 'move': {
         const w = walk(e, ms);
+        camera.walk(e.from, w.breath, w.hops);
         if (e.how === 'dash') say(`Off goes ${name(e.p, v)}!`, e.p);
         if (e.how === 'gust') say(`Whoosh! ${name(e.p, v)} blows along ${e.steps}`, e.p);
         // Counted out loud, one patch at a time. Errands go too fast to count.
         actors.hop(e.p, e.from, w.breath, w.hops, e.how, (i, k) => {
           const last = k === e.steps, s = SPOTS[i];
-          if (e.how !== 'dash') card.step(k, stage.toScreen(new THREE.Vector3(s.x, 1.9, s.z - 0.4)), last);
+          if (e.how !== 'dash') card.step(k, () => stage.toScreen(new THREE.Vector3(s.x, 1.9, s.z - 0.4)), last);
           if (last) say(SPACES[i].name, e.p);
         });
         break;
       }
       case 'pay': {
-        actors.pay(purse(e.from, e), purse(e.to, e), e.n, ms * 0.6);
+        if (e.i !== undefined && (e.why === 'price' || e.why === 'build')) {
+          card.hide();
+          say(`${name(e.from as number, v)} pays ${e.n} for ${SPACES[e.i].name}`, e.from as number);
+          camera.shop(e.i, ms);
+        }
+        actors.pay(() => purse(e.from, e), () => purse(e.to, e), e.n, ms * 0.6);
         if (typeof e.from === 'number') tags.float(e.from, -e.n);
         if (typeof e.to === 'number') { const to = e.to; setTimeout(() => tags.float(to, e.n), ms * 0.45); }
         if (e.why === 'rent') say(typeof e.to === 'number' ? `${name(e.from as number, v)} pays ${name(e.to, v)} ${e.n}` : `${name(e.from as number, v)} pays ${e.n}`, e.from as number);
@@ -150,6 +162,7 @@ const replay = new Replay(
 /** Nothing left to show: the board as it stands, and what it is waiting for. */
 function rest(g: Game) {
   const inLobby = g.phase.k === 'lobby', me = inLobby || g.phase.k === 'over' ? null : current(g);
+  camera.home();
   actors.sync(g, first);
   first = false;
   lobby.show(inLobby ? g : null, code, invite, (id) => !online.includes(id));
@@ -211,7 +224,7 @@ let last = performance.now(), n = 0;
 const loop = (now: number) => {
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw);
   last = now;
-  // The town slides to its new place when the game starts. It never zooms in and out by itself.
+  // The town slides to its new place when the game starts.
   const f = stage.frame, k = still ? 1 : 1 - Math.exp(-dt * 5), far = Math.abs(f.x - frame.x) + Math.abs(f.y - frame.y) + Math.abs(f.w - frame.w) + Math.abs(f.h - frame.h);
   if (far > 0.05 || still) {
     for (const key of ['x', 'y', 'w', 'h'] as const) f[key] = far < 0.6 ? frame[key] : lerp(f[key], frame[key], k);
@@ -219,9 +232,11 @@ const loop = (now: number) => {
     placeCard();
     still = false;
   }
+  camera.update(stage, now);
+  card.project();
   town.update(now / 1000, dt);
   // Pieces, dice and pennies keep real time even when the screen is slow, so they never fall behind the story.
-  actors.update(Math.min(0.25, raw));
+  actors.update(raw);
   stage.render(now / 1000);
   stage.watch(raw);
   if (++n === 3) { document.body.dataset.ready = '1'; document.getElementById('wait')!.classList.add('bye'); }

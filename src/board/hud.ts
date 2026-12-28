@@ -189,17 +189,30 @@ export class Card {
     this.put('debt' + ph.who + p.money, () => h('div', { class: 'sheet offer', craft: 'linen #fbf0d8 r=22 stitch=#c2324a depth=3' }, img('piece-' + p.piece, 'shop'),
       h('div', { class: 'about' }, h('span', { class: 'dist', style: 'color:#a5283c' }, 'Oh dear'), h('h2', {}, `${p.name} owes ${ph.owes}`), h('p', {}, `They have ${p.money}, so they’re choosing what to sell.`))));
   }
-  total(n: number, at: { x: number; y: number }) {
-    const f = h('b', { class: 'total', style: `left:${at.x}px;top:${at.y}px` }, n);
+  private anchors = new Map<HTMLElement, () => { x: number; y: number }>();
+  project() {
+    for (const [el, locate] of this.anchors) {
+      if (!el.isConnected) { this.anchors.delete(el); continue; }
+      const at = locate();
+      el.style.left = at.x + 'px';
+      el.style.top = `max(1.2em, ${at.y}px)`;
+    }
+  }
+  total(n: number, at: () => { x: number; y: number }) {
+    const f = h('b', { class: 'total' }, n);
+    this.anchors.set(f, at);
     root.append(f);
-    setTimeout(() => f.remove(), 2200);
+    this.project();
+    setTimeout(() => f.remove(), 1150);
   }
   private counted: HTMLElement | null = null;
   /** Counting the hops of a walk, above the piece. */
-  step(n: number, at: { x: number; y: number }, last: boolean) {
+  step(n: number, at: () => { x: number; y: number }, last: boolean) {
     this.counted?.remove();
-    const f = (this.counted = h('b', { class: 'step' + (last ? ' last' : ''), style: `left:${at.x}px;top:${at.y}px` }, n));
+    const f = (this.counted = h('b', { class: 'step' + (last ? ' last' : '') }, n));
+    this.anchors.set(f, at);
     root.append(f);
+    this.project();
     setTimeout(() => { f.remove(); if (this.counted === f) this.counted = null; }, last ? 1300 : 1100);
   }
   over(g: Game, again: () => void) {

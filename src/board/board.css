@@ -33,9 +33,10 @@ body[data-crowd='4']:not(.tall) .tag { height: 10.3rem; }
 .who { position: absolute; left: -0.35rem; top: -0.7rem; width: 5.5rem; height: 6.1rem; object-fit: contain; transition: transform 0.4s cubic-bezier(0.3, 1.7, 0.5, 1); transform-origin: 50% 90%; }
 .shops { display: flex; flex-wrap: wrap; align-items: center; height: 2.3rem; margin-top: 0.1rem; }
 .shops img { width: 1.62rem; margin-right: -0.16rem; animation: sew 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
-.shops:has(img:nth-child(8)) img { width: 1.18rem; margin-right: -0.2rem; margin-bottom: -0.25rem; }
+body[data-crowd='4']:not(.tall) .shops:has(img:nth-child(6)) img, .shops:has(img:nth-child(8)) img { width: 1.18rem; margin-right: -0.2rem; margin-bottom: -0.25rem; }
 @keyframes sew { from { transform: scale(0) rotate(-120deg); } }
 .tag.on { transform: scale(1.09); z-index: 2; }
+.tag.on::after { content: ''; position: absolute; inset: 0.05rem; border-radius: 1.4rem; box-shadow: 0 0 0 0.2rem #ffdf79, 0 0 0 0.32rem #613919; pointer-events: none; }
 .tag.on .who { transform: scale(1.12) rotate(-4deg); animation: eager 1.35s ease-in-out infinite; }
 @keyframes eager { 0%, 50%, 100% { translate: 0 0; } 25% { translate: 0 -0.35rem; } }
 .tag.out { opacity: 0.5; filter: saturate(0.3); }
@@ -45,10 +46,10 @@ body[data-crowd='4']:not(.tall) .tag { height: 10.3rem; }
 .up { animation: up 1.4s; }
 .down { animation: down 1.4s; }
 @keyframes up { 15%, 75% { transform: scale(1.12); color: #1f6a36; } }
-@keyframes down { 10% { transform: translateX(-0.25rem); color: #b8331f; } 25%, 75% { transform: translateX(0.1rem); color: #b8331f; } }
+@keyframes down { 10% { transform: translateX(-0.25rem); color: #a52e18; } 25%, 75% { transform: translateX(0.1rem); color: #a52e18; } }
 .float { position: absolute; right: 1.1rem; top: 0.8rem; font: 700 2.3rem/1 'Fredoka Variable'; font-style: normal; -webkit-text-stroke: 0.42rem var(--cream); paint-order: stroke fill; animation: float 2.2s forwards; }
-.plus { color: #2f7a45; }
-.minus { color: #b8331f; }
+.plus { color: #236339; }
+.minus { color: #a52e18; }
 @keyframes float { from { transform: translateY(0.6rem) scale(0.5); opacity: 0; } 22% { transform: translateY(-0.7rem) scale(1.15); opacity: 1; } 70% { opacity: 1; } to { transform: translateY(-2.6rem); opacity: 0; } }
 
 /* ---- the ribbon ---- */
@@ -126,9 +127,9 @@ body:not(.tall) .home { left: calc(var(--hoop-x, 50%) - 20.6rem); bottom: 1rem; 
 .good .star { position: absolute; width: 2rem; margin: 0; right: -0.2rem; top: 0; }
 .passes { position: absolute; right: 0.7rem; bottom: 0.3rem; display: flex; } .passes img { width: 2.7rem; margin-left: -1.2rem; }
 
-.total { position: absolute; translate: -50% -50%; font-size: 5rem; line-height: 1; color: #c9502f; -webkit-text-stroke: 0.8rem var(--cream); paint-order: stroke fill; filter: drop-shadow(0 0.25rem 0.3rem rgb(40 20 10 / 0.45)); animation: total 2.2s forwards; }
+.total { position: absolute; translate: -50% -50%; font-size: 5rem; line-height: 1; color: #923214; -webkit-text-stroke: 0.8rem var(--cream); paint-order: stroke fill; filter: drop-shadow(0 0.25rem 0.3rem rgb(40 20 10 / 0.45)); animation: total 1.15s forwards; }
 .step { position: absolute; translate: -50% -100%; font-size: 3.1rem; line-height: 1; color: #24110d; -webkit-text-stroke: 0.6rem var(--cream); paint-order: stroke fill; filter: drop-shadow(0 0.2rem 0.2rem rgb(40 20 10 / 0.4)); animation: step 1.1s forwards; }
-.step.last { font-size: 4.6rem; color: #b0401f; animation-duration: 1.3s; }
+.step.last { font-size: 4.6rem; color: #923214; animation-duration: 1.3s; }
 @keyframes step { from { transform: translateY(0.8rem) scale(0.4); opacity: 0; } 14% { transform: translateY(-0.2rem) scale(1.12); opacity: 1; } 26%, 70% { transform: none; opacity: 1; } to { transform: translateY(-0.7rem); opacity: 0; } }
 @keyframes total { from { transform: scale(0.2) rotate(-18deg); opacity: 0; } 16% { transform: scale(1.2) rotate(5deg); opacity: 1; } 26%, 72% { transform: none; opacity: 1; } to { transform: translateY(-2rem) scale(0.8); opacity: 0; } }
 
@@ -166,6 +167,8 @@ body:not(.tall) #lobby { left: 1.3rem; top: 0.9rem; bottom: 1rem; width: 26.4rem
 #lobby { grid-template-columns: minmax(0, 1fr); }
 .logo { display: block; }
 #lobby .logo { width: 23rem; margin: 0 auto 0.2rem; }
+/* A second row of players needs the height. */
+body:not(.tall) #lobby:has(.mate:not(.empty):nth-child(5)) .logo { width: 17.5rem; }
 .join { display: grid; grid-template-columns: 11.2rem minmax(0, 1fr); gap: 1rem; align-items: center; padding: 1.05rem; }
 .qr { width: 100%; display: block; }
 .how { font-weight: 600; font-size: 1.12rem; line-height: 1.18; }
