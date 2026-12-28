@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setSheen } from '../art/materials.ts';
-import { clamp } from '../shared/rng.ts';
+import { HOOP } from './track.ts';
+import { clamp, lerp } from '../shared/rng.ts';
 
 export type Quality = 'high' | 'medium' | 'low';
 const quadVert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -38,7 +39,8 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D tColor, tBlur, tAO;
 uniform float uAO, uTime, uVig;
-uniform vec4 uHoop;   // centre and radii of the hoop on screen
+uniform mat3 uHoop; // screen to the plane of the hoop, in radii
+uniform float uClose;
 uniform vec3 uGrade;
 vec3 aces(vec3 x){ return clamp((x*(2.35*x+0.05))/(x*(2.18*x+0.62)+0.13),0.,1.); }
 float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -47,7 +49,9 @@ void main(){
   float ao = mix(1.0, texture2D(tAO,vUv).r, uAO);
   vec3 shade = mix(vec3(0.38,0.25,0.27),vec3(1.),ao);
   // The table falls out of focus round the hoop, as in a photograph of something small.
-  float far = smoothstep(1.02,1.5,length((vUv-uHoop.xy)/uHoop.zw));
+  vec3 ground = uHoop * vec3(vUv*2.0-1.0,1.0);
+  float far = smoothstep(1.02,1.5,length(ground.xy/ground.z));
+  far = max(far, uClose * 0.68 * smoothstep(0.23,0.51,abs(vUv.y-0.5)));
   c = mix(c*shade,b*shade,far);
   c += max(b-0.95,0.0)*0.3;
   c = aces(c);
@@ -74,7 +78,7 @@ export const MOODS: Record<string, Mood> = {
 const FOV = 20;
 export class Stage {
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(FOV, 1, 10, 140);
+  camera = new THREE.PerspectiveCamera(FOV, 1, 4, 240);
   renderer: THREE.WebGLRenderer;
   sun = new THREE.DirectionalLight();
   hemi = new THREE.HemisphereLight();
@@ -83,7 +87,9 @@ export class Stage {
   /** The part of the screen, in CSS pixels, that the hoop should fill. */
   frame = { x: 0, y: 0, w: innerWidth, h: innerHeight };
   /** World radius that must stay inside the frame. */
-  reach = 11.35;
+  reach = HOOP + 0.85;
+  private overview = { dist: 0, dx: 0, dy: 0, bottom: 0 };
+  private projection = new THREE.Matrix4();
   elevation = 61;
   nudge = new THREE.Vector3();
   private rt!: THREE.WebGLRenderTarget;
@@ -111,8 +117,8 @@ export class Stage {
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.03;
     const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -14.5;
-    sc.right = sc.top = 14.5;
+    sc.left = sc.bottom = -(HOOP + 4);
+    sc.right = sc.top = HOOP + 4;
     sc.near = 1;
     sc.far = 70;
     this.scene.add(this.sun, this.sun.target, this.hemi);
@@ -120,7 +126,7 @@ export class Stage {
     this.mats = {
       ao: mk(aoFrag, { tDepth: { value: null }, uTexel: { value: new THREE.Vector2() }, uTan: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() } }),
       blur: mk(blurFrag, { tColor: { value: null }, uDir: { value: new THREE.Vector2() } }),
-      final: mk(finalFrag, { tColor: { value: null }, tBlur: { value: null }, tAO: { value: null }, uAO: { value: 1 }, uTime: { value: 0 }, uVig: { value: 0.3 }, uHoop: { value: new THREE.Vector4(0.5, 0.5, 0.5, 0.5) }, uGrade: { value: new THREE.Vector3(1, 1, 1) } }),
+      final: mk(finalFrag, { tColor: { value: null }, tBlur: { value: null }, tAO: { value: null }, uAO: { value: 1 }, uTime: { value: 0 }, uVig: { value: 0.3 }, uHoop: { value: new THREE.Matrix3() }, uClose: { value: 0 }, uGrade: { value: new THREE.Vector3(1, 1, 1) } }),
     };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mats.final);
     this.quad.frustumCulled = false;
@@ -218,17 +224,32 @@ export class Stage {
     const q = box();
     const cx = ((q.l + q.r) / 4 + 0.5) * w, cy = (0.5 - (q.t + q.b) / 4) * h;
     const dx = f.x + f.w / 2 - cx, dy = f.y + f.h / 2 - cy;
-    c.setViewOffset(w, h, -dx, -dy, w, h);
-    c.updateProjectionMatrix();
-    this.mats.final.uniforms.uHoop.value.set((f.x + f.w / 2) / w, 1 - (f.y + f.h / 2) / h, (q.r - q.l) / 4, (q.t - q.b) / 4);
-    this.renderer.shadowMap.needsUpdate = true;
+    this.overview = { dist: hi, dx, dy, bottom: (f.y + f.h / 2) / h + (q.t - q.b) / 4 };
+    this.focus({ x: 0, z: 0, close: 0 });
   }
 
-  /** Lower edge of the hoop on screen, from 0 at the top to 1. */
-  hoop() {
-    const u = this.mats.final.uniforms.uHoop.value as THREE.Vector4;
-    return { y1: 1 - (u.y - u.w) };
+  /** Reuse the fitted distance and lens shift. Only layout changes need the fit search. */
+  focus({ x, z, close }: { x: number; z: number; close: number }) {
+    const c = this.camera, o = this.overview, w = innerWidth, h = innerHeight;
+    const e = lerp(this.elevation, 47, close) * Math.PI / 180;
+    const span = 7.6 * h / Math.max(1, Math.min(this.frame.w, this.frame.h));
+    const near = span / (2 * Math.tan(FOV * Math.PI / 360));
+    const dist = o.dist * Math.pow(near / o.dist, close);
+    const y = 0.58 * close;
+    x += this.nudge.x;
+    z += this.nudge.z;
+    c.position.set(x, y + Math.sin(e) * dist, z + Math.cos(e) * dist);
+    c.lookAt(x, y, z);
+    c.updateMatrixWorld();
+    c.setViewOffset(w, h, -o.dx * (1 - close), -o.dy * (1 - close), w, h);
+    // Invert the plane projection so even an off-axis close-up blurs at the real rim.
+    const m = this.projection.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).elements;
+    const u = this.mats.final.uniforms;
+    u.uHoop.value.set(m[0]*HOOP, m[8]*HOOP, m[12], m[1]*HOOP, m[9]*HOOP, m[13], m[3]*HOOP, m[11]*HOOP, m[15]).invert();
+    u.uClose.value = close;
   }
+
+  hoop() { return { y1: this.overview.bottom }; }
   toScreen(p: THREE.Vector3) {
     const v = p.clone().project(this.camera);
     return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - v.y * 0.5) * innerHeight };
