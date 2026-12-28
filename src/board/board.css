@@ -112,6 +112,8 @@ body:not(.tall) .home { left: calc(var(--hoop-x, 50%) - 20.6rem); bottom: 1rem; 
 .to { font-weight: 700; font-size: 1.35rem; }
 .text { font-weight: 600; font-size: 1.8rem; line-height: 1.18; color: #24110d; margin: 0.35rem 0 0.4rem; }
 .price.only { justify-content: center; } .price.only img { width: 6.4rem; margin: 0; }
+/* Rests below the piece and the name of its place, which are in the middle of the close-up. */
+.pass.low { translate: 0 calc(var(--low) - 50% - 0.6rem); }
 .pass { width: calc(var(--w) * 0.88); display: grid; justify-items: center; text-align: center; gap: 0.3rem; padding: 1.4rem; }
 .pass img { width: 9rem; margin-top: -3rem; } .pass h2 { font-size: 2rem; } .pass p { font-weight: 500; font-size: 1.15rem; color: var(--soft); }
 .trade { width: calc(var(--w) * 1.12); display: grid; grid-template-columns: minmax(0, 1fr) 3.4rem minmax(0, 1fr); align-items: center; gap: 0.3rem; padding: 1.6rem 1.5rem; }

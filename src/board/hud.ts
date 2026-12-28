@@ -161,7 +161,7 @@ export class Card {
       h('div', { class: 'sheet note', craft: 'paper #fffaf0 r=8 depth=1' }, h('p', { class: 'to', style: `color:${color}` }, `Dear ${name},`), h('p', { class: 'text' }, l.text), h('div', { class: 'price' + (w.sum ? '' : ' only') }, img(w.pic), w.sum && h('b', {}, w.sum)))));
   }
   ticket(name: string, got: boolean, color: string) {
-    this.put('ticket' + name + got, () => h('div', { class: 'sheet pass', craft: 'linen #fbf0d8 r=22 stitch=#c2324a depth=3' }, img('ticket'), h('h2', { style: `color:${color}` }, got ? 'A free visit!' : 'No charge!'), h('p', {}, got ? `${name}’s next visit costs nothing.` : `${name} hands over the ticket.`)));
+    this.put('ticket' + name + got, () => h('div', { class: 'sheet pass low', craft: 'linen #fbf0d8 r=22 stitch=#c2324a depth=3' }, img('ticket'), h('h2', { style: `color:${color}` }, got ? 'A free visit!' : 'No charge!'), h('p', {}, got ? `${name}’s next visit costs nothing.` : `${name} hands over the ticket.`)));
   }
   last() {
     this.put('last', () => h('div', { class: 'sheet pass', craft: 'linen #fbf0d8 r=22 stitch=#d98a5c depth=3' }, img('bell'), h('h2', {}, 'Last time round!'), h('p', {}, 'One more turn each, then we count up.')));

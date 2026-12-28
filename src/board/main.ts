@@ -75,7 +75,7 @@ function layout() {
 function placeCard() {
   // Reading cards belong to the table. Keep their type size and centre stable during a shot.
   const f = stage.frame, rem = parseFloat(document.documentElement.style.fontSize);
-  card.el.style.cssText = `left:${f.x + f.w / 2}px;top:${f.y + f.h / 2}px;--w:${Math.max(250, Math.min(f.w * 0.88, rem * 22))}px`;
+  card.el.style.cssText = `left:${f.x + f.w / 2}px;top:${f.y + f.h / 2}px;--low:${f.h / 2}px;--w:${Math.max(250, Math.min(f.w * 0.88, rem * 22))}px`;
   document.body.style.setProperty('--hoop-x', `${frame.x + frame.w / 2}px`);
   document.body.style.setProperty('--hoop-b', `${(1 - stage.hoop().y1) * innerHeight}px`);
 }
