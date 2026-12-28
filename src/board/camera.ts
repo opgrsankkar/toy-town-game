@@ -25,6 +25,10 @@ export class Camera {
   private start = 0;
   private skipped = false;
   private returning = false;
+  private landing?: number;
+  get label() {
+    return this.landing !== undefined && this.shot.close > 0.9 ? SPOTS[this.landing] : undefined;
+  }
 
   private play(sample: (ms: number) => Shot) {
     this.returning = false;
@@ -33,16 +37,19 @@ export class Camera {
   }
   roll(green: Point, player: Point, ms: number) {
     this.skipped = false;
+    this.landing = undefined;
     const from = this.shot, dice = { ...green, close: 0.54 };
     this.play((t) => t < ms * 0.76
       ? mix(from, dice, smooth(t / (ms * 0.51)))
       : mix(dice, { ...player, close: 0.68 }, smooth((t / ms - 0.76) / 0.24)));
   }
-  walk(from: number, breath: number, hops: number[]) {
+  walk(from: number, breath: number, hops: number[], dash = false) {
     if (this.skipped) return;
     const initial = this.shot, n = hops.length;
     const index = (k: number) => (from + clamp(k, 0, n)) % SPOTS.length;
-    const end = destination(index(n));
+    this.landing = index(n);
+    const end = destination(this.landing);
+    const travel = hops.reduce((sum, hop) => sum + hop, 0);
     const point = (k: number) => SPOTS[index(k)];
     this.play((t) => {
       let elapsed = t - breath, k = 0;
@@ -56,11 +63,20 @@ export class Camera {
         return lerp(p(a, b, c), p(b, c, d), 0.92);
       };
       const road = { x: axis('x'), z: axis('z'), close: 0.68 + 0.32 * smooth(1 - (n - progress) / 3) };
+      // A letter can send a piece round half the hoop at 150 ms per patch.
+      // Show the route from above instead of racing the piece through every bend.
+      if (dash && n > 4) {
+        const open = smooth(t / (breath + travel * 0.22));
+        const arrive = smooth(1 - (travel - elapsed) / (travel * 0.34));
+        const route = mix(wide, road, 0.32);
+        return mix(mix(initial, route, open), end, arrive);
+      }
       return mix(mix(initial, road, smooth(t / (breath + hops[0] * 0.45))), end, smooth(1 - (n - progress) / 1.45));
     });
   }
   shop(i: number, ms: number) {
     this.skipped = false;
+    this.landing = i;
     const from = this.shot, end = destination(i);
     this.play((t) => mix(from, end, smooth(t / (ms * 0.48))));
   }

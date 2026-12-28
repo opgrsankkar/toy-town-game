@@ -296,7 +296,7 @@ export class Actors {
   /** Where a player's piece is, on the board. */
   at(id: number) { return this.pieces.get(id)?.g.position.clone() ?? v(0, 1, 0); }
 
-  update(dt: number) {
+  update(dt: number, label?: { x: number; z: number }) {
     this.time += dt;
     // A job may start another, which must not be lost.
     const now = this.jobs;
@@ -307,7 +307,10 @@ export class Actors {
         const k = 1 - Math.exp(-dt * 9), d = Math.hypot(p.to.x - p.now.x, p.to.z - p.now.z);
         p.now.x = lerp(p.now.x, p.to.x, k);
         p.now.z = lerp(p.now.z, p.to.z, k);
-        p.now.s = lerp(p.now.s, p.to.s, k);
+        // A tall neighbour one patch nearer the viewer can hide the landed name.
+        // Make the same room as on a shared patch, then ease back on the way out.
+        const inFront = label && Math.abs(p.to.x - label.x) < 1.35 && p.to.z - label.z > 1 && p.to.z - label.z < 2.6;
+        p.now.s = lerp(p.now.s, inFront ? Math.min(0.46, p.to.s) : p.to.s, k);
         p.now.y = lerp(p.now.y, p.to.y + Math.min(0.5, d * 0.5), k);
         // While it waits for the dice, the piece can't quite keep still.
         const beat = (this.time * 0.75 + p.id * 0.13) % 1;

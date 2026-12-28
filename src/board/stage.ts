@@ -237,7 +237,11 @@ export class Stage {
     const dist = o.dist * Math.pow(near / o.dist, close);
     const y = 0.58 * close;
     // Near the rim, look a little inwards: town is better than tablecloth. A narrow screen has less to spare.
-    x *= 1 - clamp(0.24 * (w / h) - 0.08, 0.05, 0.22) * close;
+    // Side columns occupy the full height in crowded games. Reserve space for
+    // both the label and the plot even when the board itself is landscape.
+    const width = Math.min(w, this.frame.w);
+    const pull = clamp(0.24 * (width / h) - 0.08, 0.05, 0.22);
+    x *= 1 - pull * close;
     z *= 1 - 0.12 * close;
     x += this.nudge.x;
     z += this.nudge.z;

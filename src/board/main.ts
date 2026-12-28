@@ -110,7 +110,7 @@ const replay = new Replay(
       }
       case 'move': {
         const w = walk(e, ms);
-        camera.walk(e.from, w.breath, w.hops);
+        camera.walk(e.from, w.breath, w.hops, e.how === 'dash');
         if (e.how === 'dash') say(`Off goes ${name(e.p, v)}!`, e.p);
         if (e.how === 'gust') say(`Whoosh! ${name(e.p, v)} blows along ${e.steps}`, e.p);
         // Counted out loud, one patch at a time. Errands go too fast to count.
@@ -236,7 +236,7 @@ const loop = (now: number) => {
   card.project();
   town.update(now / 1000, dt);
   // Pieces, dice and pennies keep real time even when the screen is slow, so they never fall behind the story.
-  actors.update(raw);
+  actors.update(raw, camera.label);
   stage.render(now / 1000);
   stage.watch(raw);
   if (++n === 3) { document.body.dataset.ready = '1'; document.getElementById('wait')!.classList.add('bye'); }
