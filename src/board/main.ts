@@ -26,13 +26,16 @@ const town = new Town(), actors = new Actors(stage, town);
 stage.scene.add(town.root, actors.root);
 
 const kept = store.get<string>('board') ?? '';
+/** This tablet's own secret number, so it can find its towns again. */
+const me = store.get<string>('me') ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('');
+store.set('me', me);
 let code = CODE.test(kept) ? kept : '', game: Game | null = null, online: number[] = [], invite = '', skew = 0, first = true;
 const tags = new Tags(), banner = new Banner(), card = new Card(), door = new Door();
 const lobby = new Lobby((len) => line.say({ t: 'start', len }));
 const lost = h('div', { id: 'lost', craft: 'felt #7d4a78 r=16 stitch=#fff6e2 depth=3' }, 'Finding the way back to town…');
 lost.hidden = true;
 const speaker = h('button', { class: 'round-btn mute', craft: 'paint #3f7f8c r=26 depth=5', 'aria-label': 'Sound', onclick: () => { setMuted(!isMuted()); paintMute(); sound('tap'); } });
-const home = h('button', { class: 'round-btn home', craft: 'paint #a8623a r=26 depth=5', 'aria-label': 'Other games', onclick: () => { sound('tap'); line.say({ t: 'rooms' }); } }, img('icon-home'));
+const home = h('button', { class: 'round-btn home', craft: 'paint #a8623a r=26 depth=5', 'aria-label': 'Other games', onclick: () => { sound('tap'); line.say({ t: 'rooms', me }); } }, img('icon-home'));
 const paintMute = () => { speaker.querySelectorAll('img').forEach((i) => i.remove()); speaker.append(img(isMuted() ? 'icon-mute' : 'icon-sound')); };
 paintMute();
 document.getElementById('hud')!.append(speaker, home, lost);
@@ -154,14 +157,14 @@ function hear(m: FromServer) {
   } else if (m.t === 'gone') {
     code = '';
     store.set('board', null);
-    line.say({ t: 'rooms' });
+    line.say({ t: 'rooms', me });
   } else if (m.t === 'rooms') {
     const open = m.rooms.filter((r) => r.names.length);
-    if (!open.length && !game) return line.say({ t: 'open' });
-    door.show(open, (c) => { sound('tap'); if (c === code) door.hide(); else line.say({ t: 'board', room: c }); }, () => { sound('tap'); line.say({ t: 'open' }); });
+    if (!open.length && !game) return line.say({ t: 'open', me });
+    door.show(open, (c) => { sound('tap'); if (c === code) door.hide(); else line.say({ t: 'board', room: c }); }, () => { sound('tap'); line.say({ t: 'open', me }); });
   } else if (m.t === 'no') banner.say(m.why);
 }
-const line = new Line(() => (code ? { t: 'board', room: code } : { t: 'rooms' }), hear, (up) => {
+const line = new Line(() => (code ? { t: 'board', room: code } : { t: 'rooms', me }), hear, (up) => {
   lost.hidden = up;
   if (up && !invite) fetch('/invite').then((r) => (r.ok ? r.text() : '')).then((t) => { invite = t; if (game?.phase.k === 'lobby') lobby.show(game, code, invite, (id) => !online.includes(id)); }).catch(() => {});
 });

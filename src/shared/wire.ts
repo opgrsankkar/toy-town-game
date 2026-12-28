@@ -4,8 +4,9 @@ import { PIECES, SPACES, type PieceId } from './town.ts';
 /** What a phone or tablet may say. Everything else is thrown away. */
 export type Hello =
   | { t: 'board'; room?: string }
-  | { t: 'open' }
-  | { t: 'rooms' }
+  /** `me` is the tablet's own secret number: it finds its towns again by it. */
+  | { t: 'open'; me?: string }
+  | { t: 'rooms'; me?: string }
   | { t: 'join'; room: string; token?: string }
   | { t: 'seat'; name: string; piece?: PieceId }
   | { t: 'piece'; id: PieceId }
@@ -64,7 +65,8 @@ export function parse(raw: string): FromClient | null {
     case 'start': return m.len === 'short' || m.len === 'normal' || m.len === 'long' ? { t: 'start', len: m.len satisfies Length } : null;
     case 'bid': return typeof m.n === 'number' && Number.isInteger(m.n) && m.n > 0 && m.n < 1e6 ? { t: 'bid', n: m.n } : null;
     case 'sell': return typeof m.i === 'number' && Number.isInteger(m.i) && SPACES[m.i]?.kind === 'shop' ? { t: 'sell', i: m.i } : null;
-    case 'open': case 'rooms': case 'leave': case 'ping': case 'roll': case 'buy': case 'pass': case 'fold': case 'again':
+    case 'open': case 'rooms': return { t: m.t, me: typeof m.me === 'string' && TOKEN.test(m.me) ? m.me : undefined };
+    case 'leave': case 'ping': case 'roll': case 'buy': case 'pass': case 'fold': case 'again':
       return { t: m.t };
     default: return null;
   }

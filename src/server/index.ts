@@ -18,7 +18,7 @@ export interface Options {
 }
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream' };
 const COOKIE = 'tuppenny';
-const LIMITS = { bytes: 1024, perSecond: 12, burst: 30, sockets: 400, socketsPerHost: 40, tries: 10, triesAll: 60 };
+const LIMITS = { bytes: 1024, perSecond: 12, burst: 30, sockets: 400, socketsPerHost: 80, tries: 10, triesAll: 60 };
 
 const same = (a: string, b: string) => {
   const x = createHmac('sha256', 'cmp').update(a).digest(), y = createHmac('sha256', 'cmp').update(b).digest();

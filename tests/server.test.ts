@@ -127,7 +127,8 @@ test('a phone and a tablet get back in, even after the server restarts', async (
   const dir = mkdtempSync(join(tmpdir(), 'tt-data-'));
   let s = await open(dir);
   const tab = await client(s.port, s.cookie);
-  tab.say({ t: 'open' });
+  const me = 'the-secret-number-of-this-tablet';
+  tab.say({ t: 'open', me });
   const code = (await tab.until('state')).code;
   const phones = [];
   for (const name of ['Asha', 'Ravi']) {
@@ -157,7 +158,7 @@ test('a phone and a tablet get back in, even after the server restarts', async (
   assert.equal(st.you, 0);
   assert.deepEqual(st.game.players, before.game.players);
   const t2 = await client(s.port, s.cookie);
-  t2.say({ t: 'rooms' });
+  t2.say({ t: 'rooms', me });
   assert.deepEqual((await t2.until('rooms')).rooms, [{ code, names: ['Asha', 'Ravi'], playing: true }]);
   t2.say({ t: 'board', room: code });
   assert.equal((await t2.until('state')).code, code);
@@ -168,7 +169,7 @@ test('one address can only keep a few towns, and never pushes out anybody else',
   const other = await client(port, cookie, '192.0.2.9');
   other.say({ t: 'open' });
   const theirs = (await other.until('state')).code, all = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 8; i++) {
     const c = await client(port, cookie);
     c.say({ t: 'open' });
     await c.until('state');
@@ -181,7 +182,7 @@ test('one address can only keep a few towns, and never pushes out anybody else',
   await new Promise((r) => setTimeout(r, 60));
   c.say({ t: 'open' });
   await c.until('state');
-  assert.equal(app.town.rooms.size, 5);
+  assert.equal(app.town.rooms.size, 9);
   assert.ok(app.town.rooms.has(theirs));
   await app.stop();
 });
@@ -190,7 +191,8 @@ test('without a passphrase anyone gets in, but strangers cannot find a town or i
   assert.equal(await (await fetch(url + '/')).text(), 'BOARD');
   assert.equal(await (await fetch(url + '/invite')).text(), '');
   const home = await client(port, '', '192.0.2.1'), phone = await client(port, '', '192.0.2.2'), stranger = await client(port, '', '192.0.2.3');
-  home.say({ t: 'open' });
+  const me = 'the-secret-number-of-this-tablet';
+  home.say({ t: 'open', me });
   const { code } = await home.until('state');
   phone.say({ t: 'join', room: code });
   await phone.until('state');
@@ -198,7 +200,11 @@ test('without a passphrase anyone gets in, but strangers cannot find a town or i
   await home.until('state', (m) => m.game.players.length === 1);
   stranger.say({ t: 'rooms' });
   assert.deepEqual((await stranger.until('rooms')).rooms, []);
-  home.say({ t: 'rooms' });
+  // Even on the same address, as phones on mobile data can be.
+  const near = await client(port, '', '192.0.2.1');
+  near.say({ t: 'rooms' });
+  assert.deepEqual((await near.until('rooms')).rooms, []);
+  home.say({ t: 'rooms', me });
   assert.equal((await home.until('rooms')).rooms[0].code, code);
   // Going through the codes is stopped after twenty wrong ones, even if the next is right.
   for (let i = 0; i < 20; i++) stranger.say({ t: 'join', room: code === 'AAAA' ? 'BBBB' : 'AAAA' });
@@ -207,6 +213,28 @@ test('without a passphrase anyone gets in, but strangers cannot find a town or i
   stranger.say({ t: 'join', room: code });
   assert.match((await stranger.until('no')).why, /wrong codes/);
   assert.ok(!stranger.got.some((m) => m.t === 'state'));
+  await app.stop();
+});
+test('players on different networks share a town, and a phone keeps its seat when it changes network', async () => {
+  const { app, port } = await open(null, null);
+  const board = await client(port, '', '192.168.0.20');
+  board.say({ t: 'open' });
+  const { code } = await board.until('state'), from = ['192.168.0.21', '203.0.113.8', '198.51.100.44'], phones = [];
+  for (const [i, ip] of from.entries()) {
+    const p = await client(port, '', ip);
+    p.say({ t: 'join', room: code });
+    await p.until('state');
+    p.say({ t: 'seat', name: 'Player ' + i });
+    phones.push(p);
+    await p.until('seat');
+  }
+  assert.equal((await board.until('state', (m) => m.online.length === 3)).game.players.length, 3);
+  const { token } = await phones[0].until('seat');
+  phones[0].ws.close();
+  await board.until('state', (m) => m.online.length === 2);
+  const again = await client(port, '', '203.0.113.200');
+  again.say({ t: 'join', room: code, token });
+  assert.equal((await again.until('state')).you, 0);
   await app.stop();
 });
 test('names are tidied', () => {
