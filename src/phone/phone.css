@@ -244,6 +244,7 @@ dl { width: 80%; display: grid; grid-template-columns: 1fr auto; font-size: 20px
 .hello .hero { height: min(170px, 23dvh); animation: breathe 2.4s ease-in-out infinite; transform-origin: 50% 92%; }
 .hello .sash { font-size: clamp(17px, 5.2vw, 22px); padding: 5px 24px 7px; min-height: 50px; white-space: nowrap; }
 .hello .story { color: #1c3f42; font-size: 18px; margin-top: 5px; }
+.two .quiet { justify-self: center; }
 .quiet { min-height: 52px; max-width: 250px; margin-top: 6px; }
 .quiet b { font-size: 18px; }
 

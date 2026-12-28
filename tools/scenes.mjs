@@ -28,6 +28,7 @@ const S = {
   TAAA: ['trade', whole(game(4, 12, { k: 'trade', from: 0, to: 1, give: { shops: [1], money: 5 }, want: { shops: [8], money: 0 }, ends: late() }))],
   TBBB: ['bigtrade', whole(game(3, 14, { k: 'trade', from: 1, to: 2, give: { shops: [2, 9, 12], money: 0 }, want: { shops: [4, 5], money: 12 }, ends: late() }))],
   WAAA: ['built', whole(game(4, 16, { k: 'roll' }))],
+  NAAA: ['nearly', { ...whole(game(4, 13, { k: 'roll' })), round: 9, rounds: 10 }],
   EBBB: ['over8', game(8, 16, { k: 'over', rank: [7, 2, 0, 4, 1, 5, 6, 3] })],
   EAAA: ['over', game(5, 16, { k: 'over', rank: [2, 0, 4, 1, 3] })],
 };
@@ -35,8 +36,9 @@ S.DAAA[1].players[0].money = 5;
 for (const [, g] of Object.values(S)) if (g.phase.k === 'over') g.phase.rank = g.players.map((p) => p.id).sort((a, b) => worth(g, b) - worth(g, a));
 mkdirSync(data, { recursive: true });
 mkdirSync(out, { recursive: true });
-for (const [code, [, g]] of Object.entries(S)) writeFileSync(`${data}/${code}.json`, JSON.stringify({ v: 1, code, game: g, tokens: Object.fromEntries(g.players.map((p) => ['seat-token-for-testing-' + p.id, p.id])), touched: Date.now() }));
-execFileSync('tools/try.sh', { env: { ...process.env, DATA: data, NOBUILD: '1' } });
+if (!process.env.SHARE) for (const [code, [, g]] of Object.entries(S)) writeFileSync(`${data}/${code}.json`, JSON.stringify({ v: 1, code, game: g, tokens: Object.fromEntries(g.players.map((p) => ['seat-token-for-testing-' + p.id, p.id])), touched: Date.now() }));
+// SHARE=1 uses the server and games another run has just set up, so several can go at once.
+if (!process.env.SHARE) execFileSync('tools/try.sh', { env: { ...process.env, DATA: data, NOBUILD: '1' } });
 await new Promise((r) => setTimeout(r, 700));
 const b = process.env.SAFARI ? await webkit.launch() : await chromium.launch({ channel: 'chrome', args: ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] }), list = Object.entries(S).filter(([, [n]]) => want === 'all' || want.split(',').includes(n));
 const size = (s) => { const [width, height] = s.split('x').map(Number); return { width, height }; };
@@ -64,7 +66,8 @@ const phone = async (code, name, who, s) => { const { c, p } = await open(size(s
     if (await p.locator('.tile').count()) await tap('.tile >> nth=0', 'swap-on');
     await tap('.self', 'me');
   } await c.close(); };
-const tablet = async (code, name, s) => { const { c, p } = await open(size(s), false, { board: code }, '/'); await p.waitForSelector('#lobby .code[aria-label], .tag', { state: 'visible' }); await p.waitForTimeout(1500); await p.screenshot({ path: `${out}/tablet-${name}-${s}.png` }); await c.close(); };
+const tablet = async (code, name, s) => { const { c, p } = await open(size(s), false, { board: code }, '/'); await p.waitForSelector('#lobby .code[aria-label], .tag', { state: 'visible' }); await p.waitForTimeout(name.startsWith('over') ? 9000 : 1500); await p.screenshot({ path: `${out}/tablet-${name}-${s}.png` }); await c.close(); };
+if (want === 'none') { await b.close(); process.exit(0); }
 for (const [code, [name, g]] of list) {
   // The other phones are here too, so the board shows nobody missing.
   const socks = [];
