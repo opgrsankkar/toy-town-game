@@ -1,3 +1,4 @@
+import { LETTERS, spaceOf } from './letters.ts';
 import { PIECES, SHOPS, SPACES, districtOf, type PieceId } from './town.ts';
 
 /**
@@ -6,10 +7,16 @@ import { PIECES, SHOPS, SPACES, districtOf, type PieceId } from './town.ts';
  * and the dice are passed in, so tests can replay anything.
  */
 export const START_MONEY = 40;
-export const GATE_PAY = 6;
+export const GATE_PAY = 8;
 export const TOLL = 3;
 export const MAX_PLAYERS = 8;
 export const AUCTION_MS = 9000;
+/** How long somebody has to answer an offer to swap, and how many offers a player may make in a turn. */
+export const TRADE_MS = 45000;
+export const OFFERS = 2;
+export const TOP_LEVEL = 3;
+/** What the town gives a player who has lost everything. Nobody is ever knocked out. */
+export const FRESH_START = 20;
 export const LENGTHS = { short: 0.55, normal: 1, long: 1.65 } as const;
 export type Length = keyof typeof LENGTHS;
 
@@ -20,13 +27,21 @@ export interface Player {
   money: number;
   at: number;
   out: boolean;
+  /** Free visits still to come. */
+  tickets: number;
+  did: Did;
 }
+/** What a player got up to, for the prizes at the end. */
+export interface Did { steps: number; took: number; paid: number; built: number; letters: number; swaps: number; won: number; wished: number }
+/** One side of a swap. */
+export interface Bundle { shops: number[]; money: number }
 export type Phase =
   | { k: 'lobby' }
   | { k: 'roll' }
   | { k: 'buy'; i: number }
   | { k: 'auction'; i: number; bid: number; by: number | null; folded: number[]; ends: number }
   | { k: 'debt'; who: number; owes: number; to: Purse }
+  | { k: 'trade'; from: number; to: number; give: Bundle; want: Bundle; ends: number }
   | { k: 'over'; rank: number[] };
 export interface Lot {
   owner: number | null;
@@ -42,15 +57,19 @@ export interface Game {
   letters: number[];
   phase: Phase;
   dice: [number, number];
+  /** Swaps offered this turn. */
+  offers: number;
 }
 /** A player's number, the town's money box, or the coins in the wishing well. */
 export type Purse = number | 'town' | 'well';
+/** On foot, blown along by the wind, or in a hurry because a letter said so. */
+export type How = 'gust' | 'dash';
 export type Event =
   | { t: 'start' }
   | { t: 'turn'; p: number; round: number }
   | { t: 'roll'; p: number; d: [number, number] }
-  | { t: 'move'; p: number; from: number; steps: number; gust?: boolean }
-  | { t: 'pay'; from: Purse; to: Purse; n: number; why: 'gate' | 'rent' | 'price' | 'toll' | 'well' | 'letter' | 'sell' | 'out'; i?: number }
+  | { t: 'move'; p: number; from: number; steps: number; how?: How }
+  | { t: 'pay'; from: Purse; to: Purse; n: number; why: 'gate' | 'rent' | 'price' | 'toll' | 'well' | 'letter' | 'sell' | 'out' | 'build' | 'swap' | 'fresh'; i?: number }
   | { t: 'offer'; p: number; i: number }
   | { t: 'auction'; i: number }
   | { t: 'bid'; p: number; n: number }
@@ -61,6 +80,13 @@ export type Event =
   | { t: 'rest'; p: number }
   | { t: 'debt'; p: number; owes: number }
   | { t: 'out'; p: number }
+  | { t: 'built'; p: number; i: number; level: number; down?: boolean }
+  | { t: 'ticket'; p: number; n: 1 | -1; i?: number }
+  | { t: 'trade'; p: number; to: number }
+  | { t: 'swap'; p: number; to: number; give: number[]; want: number[] }
+  | { t: 'refuse'; p: number; to: number }
+  | { t: 'fresh'; p: number }
+  | { t: 'last' }
   | { t: 'over'; rank: number[] };
 
 export type Intent =
@@ -71,33 +97,35 @@ export type Intent =
   | { t: 'bid'; n: number }
   | { t: 'fold' }
   | { t: 'sell'; i: number }
+  | { t: 'build'; i: number }
+  | { t: 'offer'; to: number; give: Bundle; want: Bundle }
+  | { t: 'home' }
+  | { t: 'yes' }
+  | { t: 'no' }
   | { t: 'again' };
 
-/** Post for the first version. `n` is pennies to the player; negative goes in the well. */
-export const LETTERS: { text: string; n: number }[] = [
-  { text: 'Your pumpkin won a ribbon at the fair.', n: 4 },
-  { text: 'You mended the baker’s wheelbarrow.', n: 2 },
-  { text: 'A goat ate your best scarf.', n: -2 },
-  { text: 'You found a penny behind the sofa. Then another.', n: 2 },
-  { text: 'The brass band needs a new trombone.', n: -3 },
-  { text: 'Great-aunt Hem sends her love, and a little extra.', n: 5 },
-  { text: 'Your umbrella blew over the hill.', n: -2 },
-  { text: 'You guessed how many beans were in the jar.', n: 3 },
-  { text: 'The ducks have sent you a bill.', n: -1 },
-  { text: 'Somebody bought your painting of a turnip.', n: 3 },
-];
+const nothing = (): Did => ({ steps: 0, took: 0, paid: 0, built: 0, letters: 0, swaps: 0, won: 0, wished: 0 });
+const beginner = () => ({ money: START_MONEY, at: 0, out: false, tickets: 0, did: nothing() });
 
 export const newGame = (): Game => ({
   players: [], turn: 0, round: 0, rounds: 0, well: 0,
   lots: Object.fromEntries(SHOPS.map(({ i }) => [i, { owner: null, level: 0 }])),
-  letters: [], phase: { k: 'lobby' }, dice: [1, 1],
+  letters: [], phase: { k: 'lobby' }, dice: [1, 1], offers: 0,
 });
+
+/** Brings a game saved by an older version up to date. */
+export function upgrade(g: Game): Game {
+  g.offers ??= 0;
+  g.players = g.players.map((p) => ({ ...p, tickets: p.tickets ?? 0, did: { ...nothing(), ...p.did } }));
+  g.letters = g.letters.filter((i) => LETTERS[i]);
+  return g;
+}
 
 export const freePieces = (g: Game) => PIECES.filter((p) => !g.players.some((q) => q.piece === p.id)).map((p) => p.id);
 export function addPlayer(g: Game, name: string, piece?: PieceId): Player | null {
   const free = freePieces(g);
   if (g.phase.k !== 'lobby' || g.players.length >= MAX_PLAYERS || !free.length) return null;
-  const p: Player = { id: g.players.length ? Math.max(...g.players.map((q) => q.id)) + 1 : 0, name, piece: piece && free.includes(piece) ? piece : free[0], money: START_MONEY, at: 0, out: false };
+  const p: Player = { id: g.players.length ? Math.max(...g.players.map((q) => q.id)) + 1 : 0, name, piece: piece && free.includes(piece) ? piece : free[0], ...beginner() };
   g.players.push(p);
   return p;
 }
@@ -111,7 +139,17 @@ export function rentOf(g: Game, i: number) {
   if (l.owner === null) return 0;
   return SPACES[i].rent[l.level] * (l.level === 0 && ownsDistrict(g, l.owner, i) ? 2 : 1);
 }
-export const sellPrice = (g: Game, i: number) => Math.ceil((SPACES[i].price + g.lots[i].level * SPACES[i].build) / 2);
+/** Half of what it cost. An improved place comes down one step at a time, and is only sold when it is plain again. */
+export const sellPrice = (g: Game, i: number) => Math.ceil((g.lots[i].level ? SPACES[i].build : SPACES[i].price) / 2);
+/** Places this player could improve, if they had the money. */
+export const improvable = (g: Game, id: number) => owned(g, id).filter((i) => g.lots[i].level < TOP_LEVEL && ownsDistrict(g, id, i));
+export const canBuild = (g: Game, id: number) => improvable(g, id).filter((i) => player(g, id).money >= SPACES[i].build);
+/** A place can change hands while nothing in its district has been improved. */
+export const canSwap = (g: Game, i: number) => g.lots[i]?.owner !== null && districtOf(SPACES[i].district!).every((j) => g.lots[j].level === 0);
+/** What a player may sell to pay a debt. Improvements in a district come down before any of it is sold. */
+export const sellable = (g: Game, id: number) => owned(g, id).filter((i) => g.lots[i].level > 0 || canSwap(g, i));
+/** Whether taking these places on would finish one of this player's districts. */
+export const finishes = (g: Game, id: number, i: number) => g.lots[i].owner !== id && districtOf(SPACES[i].district!).every((j) => j === i || g.lots[j].owner === id);
 export const worth = (g: Game, id: number) => player(g, id).money + owned(g, id).reduce((a, i) => a + SPACES[i].price + g.lots[i].level * SPACES[i].build, 0);
 
 export interface World {
@@ -126,6 +164,10 @@ function pay(g: Game, out: Event[], from: Purse, to: Purse, n: number, why: Extr
   if (from === 'well') g.well -= n;
   if (typeof to === 'number') player(g, to).money += n;
   if (to === 'well') g.well += n;
+  if (why === 'rent') {
+    if (typeof from === 'number') player(g, from).did.paid += n;
+    if (typeof to === 'number') player(g, to).did.took += n;
+  } else if (why === 'well' && typeof to === 'number') player(g, to).did.wished += n;
   out.push({ t: 'pay', from, to, n, why, ...(i === undefined ? {} : { i }) });
 }
 
@@ -151,8 +193,8 @@ function goBroke(g: Game, out: Event[], who: number, to: Purse) {
     g.lots[i] = { owner: null, level: 0 };
     out.push({ t: 'back', p: who, i });
   }
-  p.out = true;
-  out.push({ t: 'out', p: who });
+  out.push({ t: 'fresh', p: who });
+  pay(g, out, 'town', who, FRESH_START, 'fresh');
 }
 
 function finish(g: Game, out: Event[]) {
@@ -163,6 +205,7 @@ function finish(g: Game, out: Event[]) {
 
 function nextTurn(g: Game, out: Event[]) {
   if (g.players.filter((p) => !p.out).length <= 1) return finish(g, out);
+  const before = g.round;
   do {
     g.turn++;
     if (g.turn >= g.players.length) {
@@ -172,13 +215,16 @@ function nextTurn(g: Game, out: Event[]) {
     }
   } while (current(g).out);
   g.phase = { k: 'roll' };
+  g.offers = 0;
+  if (g.round === g.rounds && before < g.round) out.push({ t: 'last' });
   out.push({ t: 'turn', p: current(g).id, round: g.round });
 }
 
-function step(g: Game, out: Event[], w: World, steps: number, gust = false): void {
+function step(g: Game, out: Event[], w: World, steps: number, how?: How): void {
   const p = current(g), from = p.at;
+  p.did.steps += steps;
   p.at = (from + steps) % SPACES.length;
-  out.push({ t: 'move', p: p.id, from, steps, ...(gust ? { gust } : {}) });
+  out.push({ t: 'move', p: p.id, from, steps, ...(how ? { how } : {}) });
   if (from + steps >= SPACES.length) pay(g, out, 'town', p.id, GATE_PAY, 'gate');
   const s = SPACES[p.at], lot = g.lots[p.at];
   let settled = true;
@@ -190,10 +236,13 @@ function step(g: Game, out: Event[], w: World, steps: number, gust = false): voi
       } else openAuction(g, out, w, p.at);
       return;
     }
-    if (lot.owner !== p.id) settled = charge(g, out, p.id, lot.owner, rentOf(g, p.at), 'rent', p.at);
+    if (lot.owner !== p.id && p.tickets) {
+      p.tickets--;
+      out.push({ t: 'ticket', p: p.id, n: -1, i: p.at });
+    } else if (lot.owner !== p.id) settled = charge(g, out, p.id, lot.owner, rentOf(g, p.at), 'rent', p.at);
   } else if (s.kind === 'toll') settled = charge(g, out, p.id, 'well', TOLL, 'toll');
   else if (s.kind === 'well') pay(g, out, 'well', p.id, g.well, 'well');
-  else if (s.kind === 'wind') return step(g, out, w, w.die(), true);
+  else if (s.kind === 'wind') return step(g, out, w, w.die(), 'gust');
   else if (s.kind === 'post') {
     if (!g.letters.length) {
       g.letters = LETTERS.map((_, i) => i);
@@ -202,10 +251,26 @@ function step(g: Game, out: Event[], w: World, steps: number, gust = false): voi
         [g.letters[i], g.letters[j]] = [g.letters[j], g.letters[i]];
       }
     }
-    const id = g.letters.pop()!, n = LETTERS[id].n;
+    const id = g.letters.pop()!, l = LETTERS[id], n = l.n ?? (l.per ?? 0) * owned(g, p.id).length;
     out.push({ t: 'letter', p: p.id, id });
+    p.did.letters++;
+    if (l.go) return step(g, out, w, (spaceOf(l.go) - p.at + SPACES.length) % SPACES.length, 'dash');
+    if (l.each) for (const q of g.players) {
+      // Nobody has to sell anything for a birthday present.
+      if (q.id === p.id || q.out) continue;
+      const [a, b] = l.each > 0 ? [q, p] : [p, q];
+      pay(g, out, a.id, b.id, Math.min(a.money, Math.abs(l.each)), 'letter');
+    }
+    if (l.ticket) {
+      p.tickets++;
+      out.push({ t: 'ticket', p: p.id, n: 1 });
+    }
     if (n > 0) pay(g, out, 'town', p.id, n, 'letter');
-    else settled = charge(g, out, p.id, 'well', -n, 'letter');
+    else if (n < 0) settled = charge(g, out, p.id, 'well', -n, 'letter');
+    if (l.again) {
+      g.phase = { k: 'roll' };
+      return void out.push({ t: 'turn', p: p.id, round: g.round });
+    }
   } else out.push({ t: 'rest', p: p.id });
   if (settled) nextTurn(g, out);
 }
@@ -221,16 +286,28 @@ function closeAuction(g: Game, out: Event[]) {
   if (a.by !== null) {
     pay(g, out, a.by, 'town', a.bid, 'price', a.i);
     g.lots[a.i] = { owner: a.by, level: 0 };
+    player(g, a.by).did.won++;
     out.push({ t: 'sold', p: a.by, i: a.i, n: a.bid });
   } else out.push({ t: 'unsold', i: a.i });
   nextTurn(g, out);
 }
 
-/** Called now and then by the server. Ends an auction whose time is up. */
+/** Called now and then by the server. Ends an auction, or an unanswered offer, whose time is up. */
 export function tick(g: Game, w: World): Event[] {
   const out: Event[] = [];
   if (g.phase.k === 'auction' && w.now >= g.phase.ends) closeAuction(g, out);
+  if (g.phase.k === 'trade' && w.now >= g.phase.ends) refuse(g, out);
   return out;
+}
+
+function refuse(g: Game, out: Event[]) {
+  const t = g.phase as Extract<Phase, { k: 'trade' }>;
+  g.phase = { k: 'roll' };
+  out.push({ t: 'refuse', p: t.to, to: t.from });
+}
+/** Whether a player really has what is on their side of a swap. */
+function has(g: Game, id: number, b: Bundle) {
+  return Number.isInteger(b.money) && b.money >= 0 && b.money <= player(g, id).money && new Set(b.shops).size === b.shops.length && b.shops.every((i) => g.lots[i]?.owner === id && canSwap(g, i));
 }
 
 /** Does what player `who` asks, or returns null if it isn't allowed now. */
@@ -242,7 +319,7 @@ export function act(g: Game, who: number, m: Intent, w: World): Event[] | null {
     case 'start':
       if (ph.k !== 'lobby' || g.players.length < 2) return null;
       g.round = 1;
-      g.rounds = Math.max(5, Math.round(Math.min(45, Math.max(12, 135 / g.players.length)) * LENGTHS[m.len]));
+      g.rounds = Math.max(5, Math.round(Math.min(60, Math.max(12, 140 / g.players.length)) * LENGTHS[m.len]));
       g.turn = 0;
       g.phase = { k: 'roll' };
       out.push({ t: 'start' }, { t: 'turn', p: current(g).id, round: 1 });
@@ -284,10 +361,14 @@ export function act(g: Game, who: number, m: Intent, w: World): Event[] | null {
       if (ph.folded.length >= g.players.length - (ph.by === null ? 0 : 1)) closeAuction(g, out);
       return out;
     case 'sell': {
-      if (ph.k !== 'debt' || ph.who !== who || g.lots[m.i]?.owner !== who) return null;
+      if (ph.k !== 'debt' || ph.who !== who || !sellable(g, who).includes(m.i)) return null;
+      const lot = g.lots[m.i];
       pay(g, out, 'town', who, sellPrice(g, m.i), 'sell', m.i);
-      g.lots[m.i] = { owner: null, level: 0 };
-      out.push({ t: 'back', p: who, i: m.i });
+      if (lot.level) out.push({ t: 'built', p: who, i: m.i, level: --lot.level, down: true });
+      else {
+        g.lots[m.i] = { owner: null, level: 0 };
+        out.push({ t: 'back', p: who, i: m.i });
+      }
       if (me.money >= ph.owes) {
         pay(g, out, who, ph.to, ph.owes, 'rent');
         nextTurn(g, out);
@@ -297,9 +378,55 @@ export function act(g: Game, who: number, m: Intent, w: World): Event[] | null {
       }
       return out;
     }
+    case 'build': {
+      if (!mine || ph.k !== 'roll' || !canBuild(g, who).includes(m.i)) return null;
+      pay(g, out, who, 'town', SPACES[m.i].build, 'build', m.i);
+      out.push({ t: 'built', p: who, i: m.i, level: ++g.lots[m.i].level });
+      me.did.built++;
+      return out;
+    }
+    case 'offer': {
+      const to = g.players.find((p) => p.id === m.to);
+      if (!mine || ph.k !== 'roll' || !to || to.out || to.id === who || g.offers >= OFFERS) return null;
+      if (!m.give.shops.length && !m.want.shops.length) return null;
+      if (!has(g, who, m.give) || !has(g, to.id, m.want)) return null;
+      g.offers++;
+      g.phase = { k: 'trade', from: who, to: to.id, give: m.give, want: m.want, ends: w.now + TRADE_MS };
+      out.push({ t: 'trade', p: who, to: to.id });
+      return out;
+    }
+    case 'yes': {
+      if (ph.k !== 'trade' || ph.to !== who || !has(g, ph.from, ph.give) || !has(g, ph.to, ph.want)) return null;
+      g.phase = { k: 'roll' };
+      out.push({ t: 'swap', p: ph.from, to: ph.to, give: ph.give.shops, want: ph.want.shops });
+      for (const i of ph.give.shops) g.lots[i].owner = ph.to;
+      for (const i of ph.want.shops) g.lots[i].owner = ph.from;
+      pay(g, out, ph.from, ph.to, ph.give.money, 'swap');
+      pay(g, out, ph.to, ph.from, ph.want.money, 'swap');
+      me.did.swaps++;
+      player(g, ph.from).did.swaps++;
+      return out;
+    }
+    case 'no':
+      // Whoever was asked may say no, and whoever asked may think again.
+      if (ph.k !== 'trade' || (ph.to !== who && ph.from !== who)) return null;
+      refuse(g, out);
+      return out;
+    case 'home':
+      // Bedtime: what they had goes back to the town, and the others carry on.
+      if (me.out || (ph.k !== 'roll' && !(ph.k === 'debt' && ph.who === who))) return null;
+      pay(g, out, who, 'town', me.money, 'out');
+      for (const i of owned(g, who)) {
+        g.lots[i] = { owner: null, level: 0 };
+        out.push({ t: 'back', p: who, i });
+      }
+      me.out = true;
+      out.push({ t: 'out', p: who });
+      if (mine || g.players.filter((p) => !p.out).length <= 1) nextTurn(g, out);
+      return out;
     case 'again':
       if (ph.k !== 'over') return null;
-      Object.assign(g, { ...newGame(), players: g.players.map((p) => ({ ...p, money: START_MONEY, at: 0, out: false })) });
+      Object.assign(g, { ...newGame(), players: g.players.map((p) => ({ ...p, ...beginner() })) });
       return [{ t: 'start' }].slice(1) as Event[];
   }
 }
@@ -308,7 +435,7 @@ export function act(g: Game, who: number, m: Intent, w: World): Event[] | null {
 export function beat(e: Event): number {
   switch (e.t) {
     case 'roll': return 1900;
-    case 'move': return 380 + e.steps * 210;
+    case 'move': return 380 + e.steps * (e.how === 'dash' ? 95 : 210);
     case 'pay': return e.why === 'gate' ? 650 : 900;
     case 'sold': return 1100;
     case 'letter': return 2600;
@@ -319,7 +446,35 @@ export function beat(e: Event): number {
     case 'rest': return 700;
     case 'unsold': return 700;
     case 'back': return 500;
+    case 'built': return e.down ? 600 : 1300;
+    case 'ticket': return 1100;
+    case 'trade': return 500;
+    case 'swap': return 1700;
+    case 'refuse': return 1100;
+    case 'fresh': return 1700;
+    case 'last': return 1900;
     default: return 0;
   }
 }
 export const beats = (list: Event[]) => list.reduce((a, e) => a + beat(e), 0);
+
+/** Everybody goes home with a prize, whoever won. */
+const PRIZES: { id: keyof Did; name: string; why: string }[] = [
+  { id: 'took', name: 'Best host', why: 'Everybody came to visit.' },
+  { id: 'built', name: 'Best builder', why: 'Still has sawdust in their hair.' },
+  { id: 'swaps', name: 'Super swapper', why: 'Could swap a sock for a castle.' },
+  { id: 'wished', name: 'Luckiest wisher', why: 'Plink!' },
+  { id: 'won', name: 'Boldest bidder', why: 'Never could resist a bell.' },
+  { id: 'letters', name: 'Best pen friend', why: 'The postman knows their name.' },
+  { id: 'paid', name: 'Kindest visitor', why: 'Paid their way all over town.' },
+  { id: 'steps', name: 'Busiest feet', why: 'Has worn out both shoes.' },
+];
+export function prizes(g: Game) {
+  const out = new Map<number, { name: string; why: string }>(), left = new Set(PRIZES);
+  const top = Object.fromEntries(PRIZES.map((z) => [z.id, Math.max(1, ...g.players.map((p) => p.did[z.id]))]));
+  // The clearest claims are settled first, so most prizes go to whoever really earned them.
+  const claims = g.players.flatMap((p) => PRIZES.map((z, i) => ({ p: p.id, z, i, s: p.did[z.id] / top[z.id] }))).filter((c) => c.s > 0).sort((a, b) => b.s - a.s || a.i - b.i || a.p - b.p);
+  for (const c of claims) if (!out.has(c.p) && left.delete(c.z)) out.set(c.p, { name: c.z.name, why: c.z.why });
+  for (const p of g.players) if (!out.has(p.id)) out.set(p.id, { name: 'Good sport', why: 'The town is better with them in it.' });
+  return out;
+}

@@ -1,5 +1,6 @@
 import '@fontsource-variable/fredoka';
-import { LETTERS, current, type Event, type Game } from '../shared/game.ts';
+import { LETTERS } from '../shared/letters.ts';
+import { current, type Event, type Game } from '../shared/game.ts';
 import { SPACES, pieceOf } from '../shared/town.ts';
 import { lerp } from '../shared/rng.ts';
 import { CODE, type FromServer } from '../shared/wire.ts';
@@ -92,8 +93,8 @@ const replay = new Replay(
         break;
       }
       case 'move':
-        if (e.gust) say(`Whoosh! ${name(e.p, v)} blows along ${e.steps}`, e.p);
-        actors.hop(e.p, e.from, e.steps, ms, !!e.gust, () => {});
+        if (e.how === 'gust') say(`Whoosh! ${name(e.p, v)} blows along ${e.steps}`, e.p);
+        actors.hop(e.p, e.from, e.steps, ms, e.how, () => {});
         setTimeout(() => say(SPACES[(e.from + e.steps) % SPACES.length].name, e.p), ms - 200);
         break;
       case 'pay': {

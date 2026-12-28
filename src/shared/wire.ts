@@ -1,5 +1,6 @@
 import type { Event, Game, Intent, Length } from './game.ts';
 import { PIECES, SPACES, type PieceId } from './town.ts';
+import type { Bundle } from './game.ts';
 
 /** What a phone or tablet may say. Everything else is thrown away. */
 export type Hello =
@@ -44,6 +45,13 @@ export function cleanName(s: string) {
 }
 
 const piece = (v: unknown): v is PieceId => typeof v === 'string' && PIECES.some((p) => p.id === v);
+const shop = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && SPACES[v]?.kind === 'shop';
+/** One side of a swap, copied field by field so nothing else comes along with it. */
+function bundle(v: unknown): Bundle | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const { shops, money } = v as Record<string, unknown>;
+  return Array.isArray(shops) && shops.length <= 16 && shops.every(shop) && typeof money === 'number' && Number.isInteger(money) && money >= 0 && money < 1e6 ? { shops: [...shops], money } : null;
+}
 /** Turns raw text from a socket into a message, or null. Never throws. */
 export function parse(raw: string): FromClient | null {
   let m: Record<string, unknown>;
@@ -61,12 +69,17 @@ export function parse(raw: string): FromClient | null {
       const name = typeof m.name === 'string' && m.name.length <= 200 ? cleanName(m.name) : '';
       return name ? { t: 'seat', name, piece: piece(m.piece) ? m.piece : undefined } : null;
     }
+    case 'build': return shop(m.i) ? { t: 'build', i: m.i } : null;
+    case 'offer': {
+      const give = bundle(m.give), want = bundle(m.want);
+      return give && want && typeof m.to === 'number' && Number.isInteger(m.to) ? { t: 'offer', to: m.to, give, want } : null;
+    }
     case 'piece': return piece(m.id) ? { t: 'piece', id: m.id } : null;
     case 'start': return m.len === 'short' || m.len === 'normal' || m.len === 'long' ? { t: 'start', len: m.len satisfies Length } : null;
     case 'bid': return typeof m.n === 'number' && Number.isInteger(m.n) && m.n > 0 && m.n < 1e6 ? { t: 'bid', n: m.n } : null;
-    case 'sell': return typeof m.i === 'number' && Number.isInteger(m.i) && SPACES[m.i]?.kind === 'shop' ? { t: 'sell', i: m.i } : null;
+    case 'sell': return shop(m.i) ? { t: 'sell', i: m.i } : null;
     case 'open': case 'rooms': return { t: m.t, me: typeof m.me === 'string' && TOKEN.test(m.me) ? m.me : undefined };
-    case 'leave': case 'ping': case 'roll': case 'buy': case 'pass': case 'fold': case 'again':
+    case 'leave': case 'ping': case 'roll': case 'buy': case 'pass': case 'fold': case 'home': case 'yes': case 'no': case 'again':
       return { t: m.t };
     default: return null;
   }

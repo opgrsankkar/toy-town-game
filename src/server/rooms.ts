@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, addPlayer, beats, current, freePieces, newGame, tick, type Event, type Game, type Intent, type World } from '../shared/game.ts';
+import { act, addPlayer, beats, current, freePieces, newGame, sellable, tick, upgrade, type Event, type Game, type Intent, type World } from '../shared/game.ts';
 import { CODE, makeCode, type FromServer, type Hello, type RoomInfo } from '../shared/wire.ts';
 
 export interface Peer {
@@ -86,7 +86,7 @@ export class Town {
           continue;
         }
         const r = new Room(s.code, s.by, s.tablet);
-        r.game = s.game;
+        r.game = upgrade(s.game);
         r.tokens = new Map(Object.entries(s.tokens));
         r.touched = s.touched;
         // An auction that was running when the server stopped gets its time back.
@@ -140,8 +140,7 @@ export class Town {
       if (!ev.length && r.peers.size && ph.k !== 'lobby' && ph.k !== 'over') {
         const id = ph.k === 'debt' ? ph.who : current(r.game).id, since = r.gone.get(id);
         if (since !== undefined && now - since > AWAY_MS && now - r.touched > 6000) {
-          const lots = Object.keys(r.game.lots).map(Number).filter((i) => r.game.lots[i].owner === id);
-          const m: Intent | null = ph.k === 'roll' ? { t: 'roll' } : ph.k === 'buy' ? { t: 'pass' } : ph.k === 'debt' ? { t: 'sell', i: lots[0] } : null;
+          const m: Intent | null = ph.k === 'roll' ? { t: 'roll' } : ph.k === 'buy' ? { t: 'pass' } : ph.k === 'debt' ? { t: 'sell', i: sellable(r.game, id)[0] } : null;
           if (m) ev = act(r.game, id, m, this.world()) ?? [];
         }
       }

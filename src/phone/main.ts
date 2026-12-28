@@ -1,5 +1,6 @@
 import '@fontsource-variable/fredoka';
-import { LETTERS, current, freePieces, owned, ownsDistrict, player, rentOf, sellPrice, worth, type Event, type Game } from '../shared/game.ts';
+import { LETTERS } from '../shared/letters.ts';
+import { current, freePieces, owned, ownsDistrict, player, rentOf, sellPrice, worth, type Event, type Game } from '../shared/game.ts';
 import { DISTRICTS, PIECES, SPACES, districtOf, pieceOf, type PieceId } from '../shared/town.ts';
 import { CODE, type FromClient, type FromServer } from '../shared/wire.ts';
 import { startCraft, tablecloth } from '../ui/craft.ts';
@@ -155,7 +156,7 @@ const replay = new Replay(
       const to = SPACES[(e.from + e.steps) % SPACES.length];
       if (!mine) setTimeout(() => news(`${nm(v, e.p)} is at ${to.name}`), ms - 150);
       else {
-        screen('walk:' + performance.now(), () => [h('div', { class: 'walk' }, img('piece-' + player(v, me!).piece, 'hero hop'), sash(e.gust ? `Whoosh! ${e.steps} more` : `${e.steps} hops`, pieceOf(player(v, me!).piece).dark))]);
+        screen('walk:' + performance.now(), () => [h('div', { class: 'walk' }, img('piece-' + player(v, me!).piece, 'hero hop'), sash(e.how === 'gust' ? `Whoosh! ${e.steps} more` : `${e.steps} hops`, pieceOf(player(v, me!).piece).dark))]);
         setTimeout(() => screen('there:' + to.id, () => [h('div', { class: 'walk' }, img((to.kind === 'shop' ? 'shop-' : 'spot-') + (to.kind === 'shop' ? to.id : to.kind), 'hero land'), sash(to.name, to.district ? DISTRICTS[to.district].dark : '#a8623a'), h('p', { class: 'story' }, to.story))]), ms - 260);
       }
     } else if (e.t === 'pay') {
