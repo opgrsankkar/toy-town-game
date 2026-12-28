@@ -7,6 +7,7 @@ export class Line {
   private tries = 0;
   private timer = 0;
   private heard = 0;
+  private made = '';
   private hello: () => FromClient | null;
   private hear: (m: FromServer) => void;
   private status: (up: boolean) => void;
@@ -42,7 +43,9 @@ export class Line {
     ws.onmessage = (e) => {
       this.heard = performance.now();
       const m = JSON.parse(e.data as string) as FromServer;
-      if (m.t !== 'pong') this.hear(m);
+      // A page left open while the game was updated fetches the new one.
+      if (m.t === 'hi') { if (this.made && this.made !== m.v) location.reload(); this.made = m.v; }
+      else if (m.t !== 'pong') this.hear(m);
     };
     ws.onclose = () => { if (this.ws === ws) this.lost(); };
   }

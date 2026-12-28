@@ -26,6 +26,7 @@ export type FromServer =
   | { t: 'rooms'; rooms: RoomInfo[] }
   | { t: 'gone' }
   | { t: 'no'; why: string }
+  | { t: 'hi'; v: string }
   | { t: 'pong' };
 
 const LETTERS = 'ABCDEFGHJKMNPRSTUVWXYZ';

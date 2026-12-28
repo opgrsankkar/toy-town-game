@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -30,6 +30,10 @@ const host = (q: IncomingMessage) => String(q.headers['x-forwarded-for'] ?? '').
 export function serve(o: Options) {
   if (o.key !== null && o.key.length < 8) throw new Error('TOWN_KEY must be at least 8 characters');
   const town = new Town(o.dataDir), dist = resolve(o.dist);
+  // The pages name their scripts by content, so this changes whenever the game does.
+  const made = createHash('sha256');
+  for (const f of ['index.html', 'phone.html']) if (existsSync(join(dist, f))) made.update(readFileSync(join(dist, f)));
+  const version = made.digest('hex').slice(0, 12);
   const secret = o.key ?? randomBytes(24).toString('base64url');
   // The cookie is made from the passphrase but can't be turned back into it.
   const pass = createHmac('sha256', secret).update('tuppenny-town door v1').digest('base64url');
@@ -142,6 +146,7 @@ export function serve(o: Options) {
         ws.send(JSON.stringify(m));
       },
     };
+    peer.send({ t: 'hi', v: version });
     // A malformed or oversized frame ends that connection, never the server.
     ws.on('error', () => ws.terminate());
     ws.on('pong', () => alive.add(ws));
