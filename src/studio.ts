@@ -133,7 +133,27 @@ const P = (c: CanvasRenderingContext2D, d: string, w = 0) => { const p = new Pat
 
 const sheet: Record<string, () => HTMLCanvasElement> = { logo };
 for (const p of PIECES) sheet['piece-' + p.id] = () => photo(makePiece(p.id), { w: 360, h: 400, el: 20, yaw: p.id === 'whale' ? 0.5 : p.id === 'van' ? 0.35 : -0.18 });
-for (const { s } of SHOPS) sheet['shop-' + s.id] = () => photo(group(makeShop(s.id, 0)), { w: 460, h: 420, el: 27, yaw: -0.32 });
+for (const { s } of SHOPS) for (const lv of [0, 1, 2, 3]) sheet['shop-' + s.id + (lv ? '-' + lv : '')] = () => photo(group(makeShop(s.id, lv)), { w: 460, h: 420, el: 27, yaw: -0.32 });
+const front = (k: Kit, w: number, h: number, tilt = -0.05) => { const g = new THREE.Group(), i = group(k); i.rotation.set(-0.25, 0, tilt); g.add(i); return photo(g, { w, h, el: 8, ground: false }); };
+sheet.ticket = () => {
+  const k = new Kit(), half: [number, number][] = [[-0.95, 0.5], [0.95, 0.5], [0.95, 0.16], [0.83, 0.1], [0.83, -0.1], [0.95, -0.16], [0.95, -0.5], [-0.95, -0.5], [-0.95, -0.16], [-0.83, -0.1], [-0.83, 0.1], [-0.95, 0.16]];
+  k.add('paper', '#e8674c', cutout(shape(half, 0.05), 0.05, 0.02));
+  k.add('paper', '#fff6e2', cutout(shape([[-0.6, 0.34], [0.6, 0.34], [0.6, -0.34], [-0.6, -0.34]], 0.08), 0.02, 0.012), { at: [0, 0, 0.055] });
+  k.stitch('#fff6e2', [v3(-0.72, 0.4, 0.06), v3(-0.72, -0.4, 0.06)], { up: v3(0, 0, 1), len: 0.07, gap: 0.06, thick: 0.016 });
+  k.stitch('#fff6e2', [v3(0.72, 0.4, 0.06), v3(0.72, -0.4, 0.06)], { up: v3(0, 0, 1), len: 0.07, gap: 0.06, thick: 0.016 });
+  // A little door, standing open.
+  k.add('felt', '#3f8fa6', cutout(shape([[-0.17, -0.24], [0.17, -0.24], [0.17, 0.12], [0.1, 0.23], [-0.1, 0.23], [-0.17, 0.12]], 0.05), 0.025, 0.015), { at: [0, 0, 0.09] });
+  k.add('brass', C.brass, ball(0.032, 10, 8), { at: [0.09, -0.02, 0.14] });
+  return front(k, 300, 180, 0.09);
+};
+sheet.rosette = () => {
+  const k = new Kit();
+  for (const s of [-1, 1]) k.add('ribbon', '#c2324a', cutout(shape([[-0.15, 0], [0.15, 0], [0.15, -0.95], [0, -0.8], [-0.15, -0.95]], 0.02), 0.025, 0.012), { at: [s * 0.17, -0.15, -0.05], rot: [0, 0, s * 0.24] });
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.2832; k.add('ribbon', i % 2 ? '#e8674c' : '#d24a3c', cutout(shape([[-0.13, 0.2], [0.13, 0.2], [0.16, 0.62], [-0.16, 0.62]], 0.05), 0.04, 0.02), { at: [0, 0, (i % 2) * 0.03], rot: [0.12, 0, a] }); }
+  k.add('felt', '#fff6e2', turned([[0, 0], [0.4, 0], [0.42, 0.05], [0.38, 0.1], [0, 0.12]], 30, 0.02), { at: [0, 0, 0.05], rot: [Math.PI / 2, 0, 0] });
+  k.add('felt', '#f0b540', cutout(shape(Array.from({ length: 10 }, (_, i): [number, number] => { const a = Math.PI / 2 + (i / 10) * 6.2832, r = i % 2 ? 0.12 : 0.28; return [Math.cos(a) * r, Math.sin(a) * r]; }), 0.02), 0.04, 0.02), { at: [0, 0, 0.17] });
+  return front(k, 260, 340);
+};
 for (const k of ['gate', 'post', 'wind', 'well', 'toll', 'rest'] as SpaceKind[]) sheet['spot-' + k] = () => photo(group(landmark(k)), { w: 420, h: 420, el: 27, yaw: -0.3 });
 for (let n = 1; n <= 6; n++) sheet['die-' + n] = () => { const g = new THREE.Group(); g.add(makeDie(n)); return photo(g, { w: 240, h: 240, el: 50, yaw: 0.42 }); };
 sheet['penny-any'] = () => photo(makePenny(0), { w: 200, h: 200, el: 66 });
@@ -174,6 +194,10 @@ sheet['icon-mute'] = () => icon((c) => { P(c, 'M28 64h22l32-26v84L50 96H28z'); P
 sheet['icon-close'] = () => icon((c) => P(c, 'M50 50l60 60M110 50l-60 60', 22));
 sheet['icon-home'] = () => icon((c) => P(c, 'M80 36L128 78H114V122H92V94H68V122H46V78H32Z'));
 sheet['icon-tick'] = () => icon((c) => P(c, 'M42 84l26 28 52-60', 22));
+sheet['icon-star'] = () => icon((c) => P(c, 'M80 32l15 32 35 4-26 24 7 35-31-18-31 18 7-35-26-24 35-4z'), '#f0b540');
+sheet['icon-build'] = () => icon((c) => { P(c, 'M44 46h50q18 2 24 22-14-8-26-6v10H44z'); P(c, 'M69 78v48', 18); });
+sheet['icon-swap'] = () => icon((c) => { P(c, 'M40 62h62M88 44l20 18-20 18', 14); P(c, 'M120 102H58M72 84l-20 18 20 18', 14); });
+sheet['icon-deal'] = () => icon((c) => { P(c, 'M34 62h70M88 42l22 20-22 20', 17); P(c, 'M126 104H56M72 84l-22 20 22 20', 17); }, '#c2324a');
 sheet['icon-crown'] = () => icon((c) => P(c, 'M36 112V54l24 22 20-34 20 34 24-22v58z'), '#f0b540');
 document.body.style.cssText = 'margin:0;background:#8fb3b0;display:flex;flex-wrap:wrap;gap:6px';
 const shots: Record<string, string> = {}, only = new URLSearchParams(location.search).get('only');

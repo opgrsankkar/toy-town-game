@@ -149,6 +149,63 @@ button > b { font-size: 22px; }
 .sell > img { width: 82px; }
 .sell > b { flex: 1; font-size: 20px; }
 
+/* ---- improving ---- */
+.also { width: 100%; max-width: 372px; display: flex; gap: 14px; margin-top: 6px; }
+.aside { flex: 1; height: 62px; display: flex; align-items: center; justify-content: center; gap: 4px; color: var(--cream); text-shadow: 0 1px 2px rgb(20 40 40 / 0.6); }
+.aside img { width: 46px; margin-left: -8px; }
+.roll.less { height: min(224px, 30dvh); }
+.roll.less .pair img { width: min(104px, 14dvh); }
+.sell small { display: block; font-weight: 500; font-size: 15px; line-height: 1.15; color: var(--soft); }
+.sell .gain { color: #2f7a45; font-weight: 600; }
+.better { min-height: 92px; }
+.better > img { width: 96px; margin: -6px 0; }
+.better:disabled { opacity: 0.6; }
+
+/* ---- swapping ---- */
+.tickets { position: absolute; right: 12px; top: -6px; display: flex; }
+.tickets img { width: 74px; margin-left: -40px; rotate: 5deg; filter: drop-shadow(0 2px 2px rgb(40 20 10 / 0.35)); animation: land 0.45s cubic-bezier(0.3, 1.7, 0.5, 1); }
+h3 { font-weight: 700; font-size: 20px; }
+.trays { width: 100%; display: grid; gap: 12px; }
+.tray { padding: 10px 12px 14px; color: var(--cream); text-shadow: 0 1px 2px rgb(30 10 10 / 0.5); }
+.who2 { display: flex; align-items: center; gap: 8px; height: 56px; }
+.who2 > img { height: 58px; margin-top: -8px; }
+.who2 h3 { flex: 1; white-space: nowrap; font-size: min(20px, 5vw); }
+.count { display: flex; align-items: center; gap: 4px; }
+.step { width: 50px; height: 48px; color: #4a2412; text-shadow: none; }
+.step b { font-size: 28px; line-height: 1; }
+.tiles, .goods { display: flex; flex-wrap: wrap; gap: 10px; }
+.tiles { margin-top: 8px; }
+.goods { justify-content: center; align-items: center; min-height: 72px; }
+.pieces.few { display: flex; flex-wrap: wrap; justify-content: center; } .few .pick { width: 88px; height: 116px; }
+.tile { width: 84px; height: 102px; text-align: center; color: var(--ink); text-shadow: none; transition: transform 0.25s cubic-bezier(0.3, 1.7, 0.5, 1); }
+.tile > img:not(.star, .tick) { position: relative; width: 76px; margin: -7px auto -8px; }
+.tile .band { height: 15px; margin: 5px 5px 0; }
+.tile .mname { display: block; font-weight: 600; font-size: 12.5px; line-height: 1; padding: 0 3px; }
+.star { position: absolute; width: 34px; right: -9px; top: -10px; }
+.tick { position: absolute; width: 46px; left: 19px; top: 24px; opacity: 0; transform: scale(0.3) rotate(-40deg); transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1), opacity 0.15s; filter: drop-shadow(0 0 5px #2f7a45) drop-shadow(0 0 3px #2f7a45); }
+.tile.on { transform: translateY(-5px) rotate(-3deg); }
+.tile.on .tick { opacity: 1; transform: none; }
+.tile.on::after { content: ''; position: absolute; inset: 0; border-radius: 10px; box-shadow: 0 0 0 4px #f0b540; }
+.deal { width: 100%; max-width: 372px; padding: 22px 20px 20px; display: grid; justify-items: center; gap: 6px; text-align: center; }
+.deal h3 { color: var(--soft); font-size: 17px; }
+.deal .none { color: var(--soft); }
+.asks { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.asks img { height: 74px; margin: -8px 0; }
+.asks h2 { font-size: 23px; text-align: left; }
+.ask .hero { height: min(170px, 23dvh); animation: breathe 2.2s ease-in-out infinite; transform-origin: 50% 92%; }
+.ask h2 { font-size: 27px; } .ask p { font-weight: 500; font-size: 18px; color: var(--soft); }
+.pairb { width: 100%; max-width: 372px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pairb > button { min-height: 66px; } .pairb b { font-size: 22px; }
+.pals { display: flex; justify-content: center; } .pals img { height: min(170px, 22dvh); } .pals img + img { margin-left: -22px; animation-delay: 0.2s; }
+
+.gist { display: flex; align-items: center; gap: 4px; } .gist img { width: 50px; } .gist b { font-size: 32px; font-weight: 700; color: #5e3216; white-space: nowrap; }
+.gistpic { height: 118px; width: auto; max-width: 80%; object-fit: contain; margin: -4px 0 -8px; }
+.self { position: absolute; inset: 0 70px 0 0; z-index: 1; border-radius: 20px; }
+.held .slip { max-width: none; } .held .hero { height: 130px; margin-top: -10px; }
+dl { width: 80%; display: grid; grid-template-columns: 1fr auto; font-size: 20px; font-weight: 500; margin: 2px 0 4px; } dt { text-align: left; } dd { font-weight: 700; } .all { border-top: 2px dashed #d8bd92; font-weight: 700; margin-top: 4px; padding-top: 4px; }
+.held .quiet { justify-self: center; max-width: 290px; font-size: 18px; } .held .wide[data-craft^='paint'] { color: var(--cream); }
+.prize { display: flex; align-items: center; gap: 8px; text-align: left; margin: 2px 0 6px; } .prize img { height: 84px; animation: land 0.6s 0.4s backwards cubic-bezier(0.3, 1.7, 0.5, 1); } .prize b { font-size: 21px; font-weight: 700; color: #a5283c; line-height: 1.1; } .prize p { font-weight: 500; font-size: 16px; line-height: 1.2; color: var(--soft); }
+
 /* ---- the end ---- */
 .end { width: 100%; max-width: 372px; padding: 20px 24px; display: grid; justify-items: center; text-align: center; gap: 6px; }
 .end .hero { height: min(170px, 22dvh); }
@@ -198,12 +255,12 @@ button > b { font-size: 22px; }
 .cover.bye { opacity: 0; transition: opacity 0.2s; }
 
 /* While there is something to decide, the wallet tucks itself away. */
-.act:is([data-k='buy'], [data-k='auction'], [data-k='debt']) + .wallet { padding-top: 40px; margin-bottom: -96px; }
-.act[data-k='over'] + .wallet { display: none; }
+.act:is([data-k='buy'], [data-k='auction'], [data-k='debt'], [data-k='build'], [data-k='who'], [data-k='swap'], [data-k='trade']) + .wallet { padding-top: 40px; margin-bottom: -96px; }
+.act:is([data-k='over'], [data-k='swap'], [data-k='trade']) + .wallet { display: none; }
 .wallet { transition: margin 0.35s cubic-bezier(0.3, 1.2, 0.5, 1); }
 
 @media (max-height: 700px) {
-  .act:is([data-k='buy'], [data-k='auction'], [data-k='debt']) + .wallet { margin-bottom: -58px; }
+  .act:is([data-k='buy'], [data-k='auction'], [data-k='debt'], [data-k='build'], [data-k='who'], [data-k='swap'], [data-k='trade']) + .wallet { margin-bottom: -58px; }
   .act { gap: 10px; padding: 10px 14px 14px; }
   .board { height: 68px; } .swatch { width: 60px; height: 54px; } .me { width: 68px; height: 74px; }
   .cash .n { font-size: 31px; }

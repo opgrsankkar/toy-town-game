@@ -14,6 +14,7 @@ import { Actors } from './actors.ts';
 import { Banner, Card, Door, Lobby, Tags } from './hud.ts';
 import { Stage } from './stage.ts';
 import { Town } from './town.ts';
+import { STAGES } from '../ui/words.ts';
 import { SPOTS } from './track.ts';
 import * as THREE from 'three';
 
@@ -81,7 +82,7 @@ const purse = (p: number | 'town' | 'well', e: Extract<Event, { t: 'pay' }>) => 
 const replay = new Replay(
   (e, ms, v) => {
     const say = (t: string, id?: number) => banner.say(t, id === undefined ? undefined : colour(id, v), roundText(v));
-    if (e.t !== 'bid') { if (e.t !== 'pay' && e.t !== 'letter') card.hide(); }
+    if (e.t !== 'bid') { if (!['pay', 'letter', 'ticket', 'last'].includes(e.t)) card.hide(); }
     switch (e.t) {
       case 'start': actors.clearConfetti(); layout(); break;
       case 'turn': say(`${name(e.p, v)}’s turn`, e.p); actors.turn(e.p); sound('turn'); break;
@@ -93,6 +94,7 @@ const replay = new Replay(
         break;
       }
       case 'move':
+        if (e.how === 'dash') say(`Off goes ${name(e.p, v)}!`, e.p);
         if (e.how === 'gust') say(`Whoosh! ${name(e.p, v)} blows along ${e.steps}`, e.p);
         actors.hop(e.p, e.from, e.steps, ms, e.how, () => {});
         setTimeout(() => say(SPACES[(e.from + e.steps) % SPACES.length].name, e.p), ms - 200);
@@ -104,6 +106,7 @@ const replay = new Replay(
         if (e.why === 'rent') say(typeof e.to === 'number' ? `${name(e.from as number, v)} pays ${name(e.to, v)} ${e.n}` : `${name(e.from as number, v)} pays ${e.n}`, e.from as number);
         else if (e.why === 'toll') say(`${name(e.from as number, v)} pays ${e.n} to cross`, e.from as number);
         else if (e.why === 'well') say(`${name(e.to as number, v)} empties the well: ${e.n}!`, e.to as number);
+        else if (e.why === 'fresh') say(`The town gives ${name(e.to as number, v)} ${e.n} to start again`, e.to as number);
         else if (e.why === 'gate') say(`${name(e.to as number, v)} collects ${e.n} at the gate`, e.to as number);
         break;
       }
@@ -111,14 +114,21 @@ const replay = new Replay(
       case 'unsold': say(`Nobody wants ${SPACES[e.i].name} today`); sound('no'); break;
       case 'auction': say(`Who wants ${SPACES[e.i].name}?`); sound('bell'); break;
       case 'bid': sound('bid'); break;
-      case 'letter': { const l = LETTERS[e.id]; card.letter(name(e.p, v), l.text, l.n, colour(e.p, v)); sound('paper'); say('A letter!', e.p); break; }
+      case 'letter': { const l = LETTERS[e.id]; card.letter(name(e.p, v), l, colour(e.p, v)); sound('paper'); say('A letter!', e.p); break; }
       case 'rest': say(`${name(e.p, v)} has a nice sit down`, e.p); break;
       case 'debt': say(`${name(e.p, v)} can’t pay ${e.owes}`, e.p); sound('sad'); break;
+      case 'built': say(e.down ? `${name(e.p, v)} takes ${SPACES[e.i].name} down a step` : `${SPACES[e.i].name}: ${STAGES[e.level].toLowerCase()}!`, e.p); break;
+      case 'ticket': say(e.n > 0 ? `${name(e.p, v)} gets a free visit` : `${name(e.p, v)} visits for free`, e.p); card.ticket(name(e.p, v), e.n > 0, colour(e.p, v)); sound('turn'); break;
+      case 'trade': sound('paper'); break;
+      case 'swap': say(`It’s a deal! ${name(e.p, v)} and ${name(e.to, v)} swap`, e.p); sound('build'); actors.cheer(e.p); actors.cheer(e.to); break;
+      case 'refuse': say(`${name(e.p, v)} would rather not swap`, e.p); sound('no'); break;
+      case 'fresh': say(`${name(e.p, v)} has lost everything!`, e.p); sound('sad'); break;
+      case 'last': say('Last time round!'); card.last(); sound('bell'); break;
       case 'out': say(`${name(e.p, v)} has gone home`, e.p); sound('sad'); break;
-      case 'over': sound('win'); break;
+      case 'over': setTimeout(() => sound('win'), v.players.length * 650 + 500); break;
     }
     // Shops go up and pieces change hands when the step has been seen, so draw just after it is applied.
-    queueMicrotask(() => { if (replay.view) { if (e.t === 'sold' || e.t === 'back') { const l = replay.view.lots[e.i]; actors.lot(e.i, l.owner, l.level, replay.view); } tags.show(replay.view, current(replay.view)?.id ?? null, online); } });
+    queueMicrotask(() => { if (replay.view) { const g = replay.view; for (const i of e.t === 'sold' || e.t === 'back' || e.t === 'built' ? [e.i] : e.t === 'swap' ? [...e.give, ...e.want] : []) actors.lot(i, g.lots[i].owner, g.lots[i].level, g); tags.show(replay.view, current(replay.view)?.id ?? null, online); } });
   },
   (g) => rest(g),
 );
@@ -136,8 +146,9 @@ function rest(g: Game) {
   if (ph.k === 'roll') { card.hide(); banner.say(`${me!.name}’s turn`, colour(me!.id, g), roundText(g)); }
   else if (ph.k === 'buy') { card.offer(me!.name, ph.i); banner.say(`${me!.name} is choosing`, colour(me!.id, g), roundText(g)); }
   else if (ph.k === 'auction') { card.now = g; card.auction(g, () => Date.now() + skew); banner.say(ph.by === null ? 'Bid on your phones' : `${name(ph.by, g)} bids ${ph.bid}`, ph.by === null ? undefined : colour(ph.by, g), roundText(g)); }
+  else if (ph.k === 'trade') { card.now = g; card.trade(g, () => Date.now() + skew); banner.say(`${name(ph.from, g)} asks ${name(ph.to, g)} to swap`, colour(ph.from, g), roundText(g)); }
   else if (ph.k === 'debt') { card.debt(g); banner.say(`${name(ph.who, g)} must sell something`, colour(ph.who, g), roundText(g)); }
-  else if (ph.k === 'over') { card.over(g, () => line.say({ t: 'again' })); banner.say('What a day!', '#c9502f'); actors.confetti(); }
+  else if (ph.k === 'over') { card.over(g, () => line.say({ t: 'again' })); banner.say('What a day!', '#c9502f'); if (!actors.party) { const wait = g.players.length * 650 + 500; setTimeout(() => { if (replay.view?.phase.k === 'over') actors.confetti(); }, wait); } }
   else { card.hide(); banner.say(''); }
 }
 

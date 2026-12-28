@@ -109,6 +109,22 @@ body:not(.tall) .home { left: calc(var(--hoop-x, 50%) - 20.6rem); bottom: 1rem; 
 @keyframes unfold { from { transform: translateY(3rem) scale(0.7, 0.2); opacity: 0; } to { transform: translateY(-1.4rem); opacity: 1; } }
 .to { font-weight: 700; font-size: 1.15rem; }
 .text { font-weight: 500; font-size: 1.5rem; line-height: 1.18; margin: 0.35rem 0 0.4rem; }
+.price.only { justify-content: center; } .price.only img { width: 6.4rem; margin: 0; }
+.pass { width: calc(var(--w) * 0.72); display: grid; justify-items: center; text-align: center; gap: 0.3rem; padding: 1.4rem; }
+.pass img { width: 9rem; margin-top: -3rem; } .pass h2 { font-size: 2rem; } .pass p { font-weight: 500; font-size: 1.15rem; color: var(--soft); }
+.trade { width: calc(var(--w) * 1.12); display: grid; grid-template-columns: minmax(0, 1fr) 3.4rem minmax(0, 1fr); align-items: center; gap: 0.3rem; padding: 1.6rem 1.5rem; }
+.arrows { width: 3.4rem; }
+.side { display: grid; justify-items: center; align-self: start; gap: 0.5rem; }
+.whose { display: flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.9rem 0.3rem 0.4rem; max-width: 100%; color: var(--cream); font-size: 1.2rem; text-shadow: 0 1px 2px rgb(40 10 0 / 0.6); }
+.whose img { height: 3.2rem; margin: -1.1rem 0 -0.1rem; } .whose b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gives { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.2rem; min-height: 6rem; }
+.good { position: relative; width: 7.6rem; text-align: center; font-weight: 700; font-size: 1rem; line-height: 1; }
+.good img { width: 118%; margin: -0.6rem -9% -0.5rem; }
+.trade:has(.many) { width: calc(var(--w) * 1.36); }
+.many .good { width: 4.7rem; font-size: 0.84rem; margin-bottom: 0.3rem; }
+.good .star { position: absolute; width: 2rem; margin: 0; right: -0.2rem; top: 0; }
+.passes { position: absolute; right: 0.7rem; bottom: 0.3rem; display: flex; } .passes img { width: 2.7rem; margin-left: -1.2rem; }
+
 .total { position: absolute; translate: -50% -50%; font-size: 5rem; line-height: 1; color: #c9502f; -webkit-text-stroke: 0.8rem var(--cream); paint-order: stroke fill; filter: drop-shadow(0 0.25rem 0.3rem rgb(40 20 10 / 0.45)); animation: total 1.5s forwards; }
 @keyframes total { from { transform: scale(0.2) rotate(-18deg); opacity: 0; } 16% { transform: scale(1.2) rotate(5deg); opacity: 1; } 26%, 72% { transform: none; opacity: 1; } to { transform: translateY(-2rem) scale(0.8); opacity: 0; } }
 
@@ -116,9 +132,23 @@ body:not(.tall) .home { left: calc(var(--hoop-x, 50%) - 20.6rem); bottom: 1rem; 
 .win { position: relative; height: 7.4rem; margin-top: -4.6rem; }
 .champ { height: 9rem; margin-top: -1rem; animation: eager 1.3s ease-in-out infinite; }
 .crown { position: absolute; width: 4.4rem; left: 50%; top: -3.3rem; translate: -50% 0; z-index: 1; rotate: -7deg; animation: eager 1.3s ease-in-out infinite; }
-.over h2 { font-size: 2.2rem; margin: 0.9rem 0 0.4rem; }
+.heads { display: grid; justify-items: center; margin: 0.9rem 0 0.4rem; }
+.heads h2 { grid-area: 1 / 1; font-size: 2.2rem; }
+.over { --done: calc(var(--n) * 0.65s + 0.4s); }
+.count { animation: gone 0.3s var(--done) both; }
+.winner { animation: pop 0.45s var(--done) backwards cubic-bezier(0.3, 1.7, 0.5, 1); }
+.over .crown { animation: crown 0.6s calc(var(--done) + 0.15s) backwards cubic-bezier(0.3, 1.5, 0.5, 1), eager 1.3s calc(var(--done) + 0.8s) ease-in-out infinite; }
+.over .champ { animation: rise 0.55s var(--done) backwards cubic-bezier(0.3, 1.5, 0.5, 1), eager 1.3s calc(var(--done) + 0.8s) ease-in-out infinite; }
+.over li { animation: tell 0.45s calc(var(--i) * 0.65s + 0.3s) backwards cubic-bezier(0.3, 1.5, 0.5, 1); }
+.over .big { animation: pop 0.4s calc(var(--done) + 0.6s) backwards; }
+@keyframes gone { to { opacity: 0; } }
+@keyframes crown { from { transform: translateY(-9rem) rotate(40deg); opacity: 0; } }
+@keyframes rise { from { transform: translateY(5rem) scale(0.4); opacity: 0; } }
+@keyframes tell { from { transform: translateX(-3rem) scale(0.8); opacity: 0; } }
 .over ol { list-style: none; padding: 0; width: 100%; margin-bottom: 0.9rem; }
-.over li { display: flex; align-items: center; gap: 0.5rem; height: 2.35rem; font-size: 1.25rem; font-weight: 600; }
+.over li small { display: block; font-size: 0.86rem; font-weight: 500; color: var(--soft); line-height: 1; }
+.over li .name { line-height: 1.05; }
+.over li { display: flex; align-items: center; gap: 0.5rem; height: 2.7rem; font-size: 1.25rem; font-weight: 600; }
 .over li img { height: 2.4rem; }
 .over li .name { flex: 1; }
 .over li img[src*='penny'] { height: 1.7rem; }

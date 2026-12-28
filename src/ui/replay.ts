@@ -54,6 +54,9 @@ function apply(v: Game, e: Event) {
   } else if (e.t === 'move') { const p = who(e.p); if (p) p.at = (e.from + e.steps) % SPACES.length; }
   else if (e.t === 'sold') v.lots[e.i] = { owner: e.p, level: 0 };
   else if (e.t === 'back') v.lots[e.i] = { owner: null, level: 0 };
+  else if (e.t === 'built') v.lots[e.i].level = e.level;
+  else if (e.t === 'swap') { for (const i of e.give) v.lots[i].owner = e.to; for (const i of e.want) v.lots[i].owner = e.p; }
+  else if (e.t === 'ticket') { const p = who(e.p); if (p) p.tickets += e.n; }
   else if (e.t === 'turn') { v.turn = v.players.findIndex((p) => p.id === e.p); v.round = e.round; }
   else if (e.t === 'out') { const p = who(e.p); if (p) p.out = true; }
   else if (e.t === 'roll') v.dice = e.d;

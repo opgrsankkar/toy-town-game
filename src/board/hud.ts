@@ -1,15 +1,16 @@
 import QRCode from 'qrcode';
-import { owned, sellPrice, worth, type Game, type Length } from '../shared/game.ts';
+import { TRADE_MS, finishes, owned, prizes, worth, type Bundle, type Game, type Length } from '../shared/game.ts';
 import { DISTRICTS, SPACES, pieceOf } from '../shared/town.ts';
 import { h, img } from '../ui/dom.ts';
 import { sound } from '../ui/sound.ts';
+import type { Letter } from '../shared/letters.ts';
 import { thread, unpick } from '../ui/thread.ts';
+import { gist, list } from '../ui/words.ts';
 
 const root = document.getElementById('hud')!;
-const list = (a: string[]) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 
 /* ---------- who has what ---------- */
-interface Tag { el: HTMLElement; money: HTMLElement; shops: HTMLElement; n: number; note: HTMLElement }
+interface Tag { el: HTMLElement; money: HTMLElement; shops: HTMLElement; passes: HTMLElement; n: number; note: HTMLElement }
 export class Tags {
   private tags = new Map<number, Tag>();
   private a = h('div', { class: 'tags a' });
@@ -26,12 +27,12 @@ export class Tags {
       const half = Math.ceil((g?.players.length ?? 0) / 2);
       document.body.dataset.crowd = String(Math.max(half, 1));
       g?.players.forEach((p, i) => {
-        const c = pieceOf(p.piece), money = h('b', { class: 'n' }), shops = h('div', { class: 'shops' }), note = h('span', { class: 'note' });
+        const c = pieceOf(p.piece), money = h('b', { class: 'n' }), shops = h('div', { class: 'shops' }), passes = h('div', { class: 'passes' }), note = h('span', { class: 'note' });
         const el = h('div', { class: 'tag', craft: `felt ${c.color} r=22 stitch=#fff6e2 depth=4` },
           h('div', { class: 'slip', craft: 'linen #fbf0d8 r=13' }, h('span', { class: 'name', style: p.name.length > 8 ? `font-size:${(1.22 * 8.4) / p.name.length}rem` : '' }, p.name), h('div', { class: 'cash' }, img('penny-any'), money)),
-          img('piece-' + p.piece, 'who'), shops, note);
+          img('piece-' + p.piece, 'who'), shops, passes, note);
         (i < half ? this.a : this.b).append(el);
-        this.tags.set(p.id, { el, money, shops, n: -1, note });
+        this.tags.set(p.id, { el, money, shops, passes, n: -1, note });
       });
     }
     g?.players.forEach((p) => {
@@ -45,6 +46,7 @@ export class Tags {
         t.n = p.money;
         t.money.textContent = String(p.money);
       }
+      if (t.passes.childElementCount !== Math.min(2, p.tickets)) t.passes.replaceChildren(...Array.from({ length: Math.min(2, p.tickets) }, () => img('ticket', '', 'A free visit')));
       const mine = owned(g, p.id), k = mine.join();
       if (t.shops.dataset.k !== k) {
         t.shops.dataset.k = k;
@@ -152,17 +154,39 @@ export class Card {
     }
   }
   now: Game | null = null;
-  letter(name: string, text: string, n: number, color: string) {
-    this.put('letter' + text + name, () => h('div', { class: 'post' }, img('letter', 'env'),
-      h('div', { class: 'sheet note', craft: 'paper #fffaf0 r=8 depth=1' }, h('p', { class: 'to', style: `color:${color}` }, `Dear ${name},`), h('p', { class: 'text' }, text), h('div', { class: 'price' }, img('penny-any'), h('b', {}, (n > 0 ? '+' : '−') + Math.abs(n))))));
+  letter(name: string, l: Letter, color: string) {
+    const w = gist(l);
+    this.put('letter' + l.text + name, () => h('div', { class: 'post' }, img('letter', 'env'),
+      h('div', { class: 'sheet note', craft: 'paper #fffaf0 r=8 depth=1' }, h('p', { class: 'to', style: `color:${color}` }, `Dear ${name},`), h('p', { class: 'text' }, l.text), h('div', { class: 'price' + (w.sum ? '' : ' only') }, img(w.pic), w.sum && h('b', {}, w.sum)))));
+  }
+  ticket(name: string, got: boolean, color: string) {
+    this.put('ticket' + name + got, () => h('div', { class: 'sheet pass', craft: 'linen #fbf0d8 r=22 stitch=#c2324a depth=3' }, img('ticket'), h('h2', { style: `color:${color}` }, got ? 'A free visit!' : 'No charge!'), h('p', {}, got ? `${name}’s next visit costs nothing.` : `${name} hands over the ticket.`)));
+  }
+  last() {
+    this.put('last', () => h('div', { class: 'sheet pass', craft: 'linen #fbf0d8 r=22 stitch=#d98a5c depth=3' }, img('bell'), h('h2', {}, 'Last time round!'), h('p', {}, 'One more turn each, then we count up.')));
+  }
+  trade(g: Game, clock: () => number) {
+    const ph = g.phase;
+    if (ph.k !== 'trade') return;
+    const side = (id: number, b: Bundle, taker: number) => {
+      const p = g.players.find((q) => q.id === id)!, c = pieceOf(p.piece), small = b.shops.length > 2;
+      return h('div', { class: 'side' }, h('div', { class: 'whose', craft: `felt ${c.color} r=14 stitch=#fff6e2 depth=2` }, img('piece-' + p.piece), h('b', {}, p.name)),
+        h('div', { class: 'gives' + (small ? ' many' : '') }, ...b.shops.map((i) => h('div', { class: 'good' }, img('shop-' + SPACES[i].id), h('span', { style: `color:${DISTRICTS[SPACES[i].district!].dark}` }, SPACES[i].name), finishes(g, taker, i) && img('icon-star', 'star'))), b.money > 0 && h('div', { class: 'coin' }, img('penny-blank'), h('b', {}, b.money)), !b.shops.length && !b.money && h('p', {}, 'nothing')));
+    };
+    if (!this.put('trade' + ph.ends, () => h('div', { class: 'sheet trade', craft: 'linen #fbf0d8 r=22 depth=3' }, thread(), side(ph.from, ph.give, ph.to), img('icon-deal', 'arrows'), side(ph.to, ph.want, ph.from)))) return;
+    const el = this.el.firstElementChild as HTMLElement, run = () => {
+      const p = (this.now ?? g).phase;
+      if (p.k === 'trade') unpick(el, Math.max(0, p.ends - clock()) / TRADE_MS);
+      this.tick = requestAnimationFrame(run);
+    };
+    run();
   }
   debt(g: Game) {
     const ph = g.phase;
     if (ph.k !== 'debt') return;
     const p = g.players.find((q) => q.id === ph.who)!;
     this.put('debt' + ph.who + p.money, () => h('div', { class: 'sheet offer', craft: 'linen #fbf0d8 r=22 stitch=#c2324a depth=3' }, img('piece-' + p.piece, 'shop'),
-      h('div', { class: 'about' }, h('span', { class: 'dist', style: 'color:#a5283c' }, 'Oh dear'), h('h2', {}, `${p.name} owes ${ph.owes}`), h('p', {}, `They have ${p.money}, so they’re choosing a place to sell.`))));
-    void sellPrice;
+      h('div', { class: 'about' }, h('span', { class: 'dist', style: 'color:#a5283c' }, 'Oh dear'), h('h2', {}, `${p.name} owes ${ph.owes}`), h('p', {}, `They have ${p.money}, so they’re choosing what to sell.`))));
   }
   total(n: number, at: { x: number; y: number }) {
     const f = h('b', { class: 'total', style: `left:${at.x}px;top:${at.y}px` }, n);
@@ -172,11 +196,12 @@ export class Card {
   over(g: Game, again: () => void) {
     const ph = g.phase;
     if (ph.k !== 'over') return;
-    const best = g.players.find((p) => p.id === ph.rank[0])!;
-    this.put('over' + g.round, () => h('div', { class: 'sheet over', craft: 'linen #fbf0d8 r=26 stitch=#d98a5c depth=4' },
+    const best = g.players.find((p) => p.id === ph.rank[0])!, won = prizes(g), n = ph.rank.length;
+    // Read out from the last to the first, so the winner is the last to be known.
+    this.put('over' + g.round + ph.rank.join(), () => h('div', { class: 'sheet over', style: `--n:${n}`, craft: 'linen #fbf0d8 r=26 stitch=#d98a5c depth=4' },
       h('div', { class: 'win' }, img('icon-crown', 'crown'), img('piece-' + best.piece, 'champ')),
-      h('h2', {}, `${best.name} wins!`),
-      h('ol', {}, ...ph.rank.map((id, i) => { const p = g.players.find((q) => q.id === id)!; return h('li', {}, h('span', { class: 'pos' }, i + 1), img('piece-' + p.piece), h('span', { class: 'name' }, p.name), h('span', { class: 'worth' }, p.out ? 'gone home' : worth(g, id)), !p.out && img('penny-any')); })),
+      h('div', { class: 'heads' }, h('h2', { class: 'count' }, 'Counting up…'), h('h2', { class: 'winner' }, `${best.name} wins!`)),
+      h('ol', {}, ...ph.rank.map((id, i) => { const p = g.players.find((q) => q.id === id)!, z = won.get(id)!; return h('li', { style: `--i:${n - 1 - i}` }, h('span', { class: 'pos' }, i + 1), img('piece-' + p.piece), h('span', { class: 'name' }, p.name, h('small', {}, z.name)), h('span', { class: 'worth' }, p.out ? 'gone home' : worth(g, id)), !p.out && img('penny-any')); })),
       h('button', { craft: 'paint #3f8a5a r=20 stitch=#fff6e2', class: 'big', onclick: again }, 'Play again')));
   }
 }
@@ -230,10 +255,10 @@ export class Lobby {
     if (this.who.dataset.k !== k) {
       this.who.dataset.k = k;
       this.who.replaceChildren(...g.players.map((p) => h('div', { class: 'mate' + (away(p.id) ? ' away' : '') }, img('piece-' + p.piece), h('span', { craft: `felt ${pieceOf(p.piece).color} r=11 depth=2` }, h('i', {}, p.name)))),
-        ...Array.from({ length: Math.max(0, 4 - g.players.length) }, () => h('div', { class: 'mate empty' }, h('div', { class: 'gap' }))));
+        ...Array.from({ length: Math.max(0, 8 - g.players.length) }, () => h('div', { class: 'mate empty' }, h('div', { class: 'gap' }))));
     }
     this.go.disabled = g.players.length < 2;
-    this.hint.textContent = g.players.length === 0 ? 'Two to eight can play.' : g.players.length === 1 ? `${g.players[0].name} is here. One more to start.` : `${g.players.length > 4 ? `${g.players.length} players` : list(g.players.map((p) => p.name))} are ready.`;
+    this.hint.textContent = g.players.length === 0 ? 'Two to eight can play.' : g.players.length === 1 ? `${g.players[0].name} is here. One more to start.` : `${g.players.length > 4 ? `${g.players.length} players` : list(g.players.map((p) => p.name))} are ready.${g.players.length < 8 ? ` Room for ${8 - g.players.length} more.` : ''}`;
   }
 }
 

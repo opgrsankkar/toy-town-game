@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, cutout, fluff, shape, turned } from '../art/geo.ts';
+import { Kit, cutout, fluff, shape, starShape, turned } from '../art/geo.ts';
 import { makePiece } from '../art/pieces.ts';
 import { makeDie, makePenny, faceUp } from '../art/tokens.ts';
 import type { Game, Player } from '../shared/game.ts';
@@ -28,7 +28,7 @@ export class Actors {
   private dice: { o: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; end: THREE.Quaternion; axis: THREE.Vector3; t: number; ms: number; knocks: number }[] = [];
   private ring: THREE.Object3D;
   private ringAt: number | null = null;
-  private badges = new Map<number, { owner: number; o: THREE.Object3D; pop: number }>();
+  private badges = new Map<number, { owner: number; level: number; o: THREE.Object3D; pop: number }>();
   private puffs: THREE.InstancedMesh;
   private puff: { at: THREE.Vector3; to: THREE.Vector3; age: number; r: number }[] = [];
   private bits: THREE.InstancedMesh;
@@ -139,7 +139,7 @@ export class Actors {
 
   lot(i: number, owner: number | null, level: number, g: Game, still = false) {
     const q = owner === null ? null : g.players.find((x) => x.id === owner) ?? null, was = this.badges.get(i);
-    if ((was?.owner ?? null) !== (q ? q.id : null)) {
+    if ((was?.owner ?? null) !== (q ? q.id : null) || (was && was.level !== level)) {
       if (was) this.root.remove(was.o);
       this.badges.delete(i);
       if (q) {
@@ -147,21 +147,23 @@ export class Actors {
         const k = new Kit(), s = SPOTS[i], c = pieceOf(q.piece);
         k.add('paint', c.color, turned([[0, 0], [0.2, 0], [0.235, 0.03], [0.235, 0.07], [0.19, 0.095], [0.165, 0.06], [0, 0.06]], 24, 0.015));
         for (const a of [-1, 1]) for (const b of [-1, 1]) k.add('enamel', c.dark, turned([[0, 0], [0.03, 0], [0.03, 0.006], [0, 0.006]], 10, 0.002), { at: [a * 0.056, 0.06, b * 0.056], shadow: false });
+        // A gold star for every improvement, big enough to count from the other side of the table.
+        for (let n = 0; n < level; n++) k.add('felt', '#ffd25e', cutout(starShape(0.2, 0.52, 5, 0.03), 0.05, 0.02), { at: [-0.5 - (level - 1 - n) * 0.38, 0.03, 0.02], rot: [-Math.PI / 2, 0, 0.2 - n * 0.2] });
         const o = k.build();
+        o.rotation.y = s.yaw;
         o.position.copy(v(0.76, 0.235, -0.76).applyAxisAngle(v(0, 1, 0), s.yaw).add(v(s.x, 0, s.z)));
         this.root.add(o);
-        this.badges.set(i, { owner: q.id, o, pop: still ? 1 : 0 });
+        this.badges.set(i, { owner: q.id, level, o, pop: still ? 1 : 0 });
       }
     }
     const lv = q ? level : -1, plot = this.town.plots.get(i)!;
-    if (plot.level === lv) return;
-    this.town.build(i, lv, q ? pieceOf(q.piece).color : '#fff');
+    if (!this.town.build(i, lv, q ? pieceOf(q.piece).color : '#fff')) return;
     if (still) return void (plot.pop = 1);
     if (lv >= 0) sound('build');
     this.burst(plot.group.position, 14, 1.3);
   }
 
-  hop(id: number, from: number, steps: number, ms: number, gust: boolean, land: (space: number) => void) {
+  hop(id: number, from: number, steps: number, ms: number, how: 'gust' | 'dash' | undefined, land: (space: number) => void) {
     const p = this.pieces.get(id);
     if (!p) return;
     p.busy = true;
@@ -169,7 +171,8 @@ export class Actors {
     let t = 0, k = 0, start = { ...p.now };
     const spot = (n: number): Standing => { const s = SPOTS[(from + n) % SPACES.length]; return { x: s.x + (SPACES[(from + n) % SPACES.length].kind === 'post' ? -0.3 : 0), y: 0.2, z: s.z - 0.36, s: 0.86 }; };
     let to = spot(1);
-    if (gust) sound('whoosh');
+    const gust = how === 'gust';
+    if (how) sound('whoosh');
     this.jobs.push((dt) => {
       t += (dt * 1000) / each;
       while (t >= 1 && k < steps) {
@@ -190,7 +193,7 @@ export class Actors {
         return true;
       }
       const e = ease(clamp(t, 0, 1));
-      p.now = { x: lerp(start.x, to.x, e), z: lerp(start.z, to.z, e), y: 0.2 + Math.sin(t * Math.PI) * (gust ? 1.5 : 0.85), s: lerp(start.s, to.s, e) };
+      p.now = { x: lerp(start.x, to.x, e), z: lerp(start.z, to.z, e), y: 0.2 + Math.sin(t * Math.PI) * (gust ? 1.5 : how ? 0.4 : 0.85), s: lerp(start.s, to.s, e) };
       p.body.rotation.z = (to.x < start.x ? 1 : -1) * Math.sin(t * Math.PI) * 0.16;
       if (gust) p.g.rotation.y = (k + t) * 3.1416 * 2;
       return false;
@@ -315,5 +318,8 @@ export class Actors {
       this.bits.instanceMatrix.needsUpdate = true;
     }
   }
+  get party() { return this.bit.length > 0; }
+  /** A happy jump. */
+  cheer(id: number) { const p = this.pieces.get(id); if (p) p.sv = 11; }
   clearConfetti() { this.bit = []; }
 }

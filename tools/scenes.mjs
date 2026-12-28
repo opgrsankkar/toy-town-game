@@ -3,11 +3,20 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit } from 'playwright-core';
+import { worth } from '../src/shared/game.ts';
 const [data, out, want = 'all', tabs = '1280x800', phos = '390x844'] = process.argv.slice(2), base = 'http://127.0.0.1:5188', scale = Number(process.env.SCALE ?? 1.5);
 const shops = [1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 22, 23], pieces = ['whale', 'fox', 'owl', 'toadstool', 'cactus', 'teapot', 'balloon', 'van'], names = ['Olive', 'Bram', 'Priya', 'Dot', 'Kofi', 'Grandpa Joe', 'Mei', 'Theo'];
 function game(n, own, phase, at = [], extra = {}) {
   const lots = Object.fromEntries(shops.map((i, k) => [i, { owner: k < own ? [0, 2, 1, 3, 0, 1, 2, 0, 3, 1, 2, 0, 1, 3, 2, 0][k] % n : null, level: 0 }]));
-  return { players: Array.from({ length: n }, (_, id) => ({ id, name: names[id], piece: pieces[id], money: [34, 21, 47, 8, 40, 29, 15, 52][id], at: at[id] ?? [8, 13, 2, 17, 0, 0, 21, 5][id], out: false })), turn: 0, round: 9, rounds: 34, well: 6, lots, letters: [], phase, dice: [3, 5], ...extra };
+  return { players: Array.from({ length: n }, (_, id) => ({ id, name: names[id], piece: pieces[id], money: [34, 21, 47, 8, 40, 29, 15, 52][id], at: at[id] ?? [8, 13, 2, 17, 0, 0, 21, 5][id], out: false, tickets: id % 3 === 0 ? 1 : 0, did: { steps: 200 - id * 9, took: [40, 61, 30, 12, 20, 8, 9, 70][id], paid: 30 + id * 5, built: id % 4, letters: 3 + (id % 3), swaps: id === 5 ? 4 : 1, won: id === 6 ? 5 : 1, wished: id === 3 ? 9 : 0 } })), turn: 0, round: 9, rounds: 34, well: 6, lots, letters: [], offers: 0, phase, dice: [3, 5], ...extra };
+}
+/** Finishes a few districts and improves them, and gives everybody something to be proud of. */
+function whole(g) {
+  const set = (o, ...l) => l.forEach(([i, level]) => (g.lots[i] = { owner: o, level }));
+  if (g.phase.k === 'roll') { set(0, [1, 1], [2, 2], [22, 3], [23, 1]); set(1, [8, 1], [9, 2], [10, 3]); set(2, [12, 1], [13, 2], [14, 3]); set(3, [4, 0], [5, 0], [6, 0], [16, 2], [17, 1], [18, 3]); }
+  else if (g.players.length === 3) { set(1, [2, 0], [9, 0], [12, 0]); set(2, [4, 0], [5, 0], [1, 0], [8, 0], [10, 0]); }
+  else { set(0, [1, 0], [9, 0], [10, 0]); set(1, [8, 0], [2, 0]); }
+  return g;
 }
 const late = () => Date.now() + 60000;
 const S = {
@@ -16,9 +25,14 @@ const S = {
   BAAA: ['buy', game(4, 7, { k: 'buy', i: 14 }, [14])],
   AAAA: ['auction', game(4, 9, { k: 'auction', i: 22, bid: 11, by: 2, folded: [1], ends: late() }, [22])],
   DAAA: ['debt', game(4, 12, { k: 'debt', who: 0, owes: 16, to: 2 }, [23])],
+  TAAA: ['trade', whole(game(4, 12, { k: 'trade', from: 0, to: 1, give: { shops: [1], money: 5 }, want: { shops: [8], money: 0 }, ends: late() }))],
+  TBBB: ['bigtrade', whole(game(3, 14, { k: 'trade', from: 1, to: 2, give: { shops: [2, 9, 12], money: 0 }, want: { shops: [4, 5], money: 12 }, ends: late() }))],
+  WAAA: ['built', whole(game(4, 16, { k: 'roll' }))],
+  EBBB: ['over8', game(8, 16, { k: 'over', rank: [7, 2, 0, 4, 1, 5, 6, 3] })],
   EAAA: ['over', game(5, 16, { k: 'over', rank: [2, 0, 4, 1, 3] })],
 };
 S.DAAA[1].players[0].money = 5;
+for (const [, g] of Object.values(S)) if (g.phase.k === 'over') g.phase.rank = g.players.map((p) => p.id).sort((a, b) => worth(g, b) - worth(g, a));
 mkdirSync(data, { recursive: true });
 mkdirSync(out, { recursive: true });
 for (const [code, [, g]] of Object.entries(S)) writeFileSync(`${data}/${code}.json`, JSON.stringify({ v: 1, code, game: g, tokens: Object.fromEntries(g.players.map((p) => ['seat-token-for-testing-' + p.id, p.id])), touched: Date.now() }));
@@ -38,7 +52,18 @@ const open = async (viewport, touch, store, url) => {
   await p.waitForSelector('body[data-ready]', { timeout: 60000 });
   return { c, p };
 };
-const phone = async (code, name, who, s) => { const { c, p } = await open(size(s), true, { seat: { code, token: 'seat-token-for-testing-' + who } }, '/play'); await p.waitForSelector('.act > *'); await p.waitForTimeout(900); await p.screenshot({ path: `${out}/phone-${name}-${who}-${s}.png` }); await c.close(); };
+const phone = async (code, name, who, s) => { const { c, p } = await open(size(s), true, { seat: { code, token: 'seat-token-for-testing-' + who } }, '/play'); await p.waitForSelector('.act > *'); await p.waitForTimeout(900); await p.screenshot({ path: `${out}/phone-${name}-${who}-${s}.png` });
+  if (name === 'roll4' && who === 0) {
+    await p.locator('.aside').last().click(); await p.waitForTimeout(500); await p.locator('.few .pick').first().click(); await p.waitForTimeout(700);
+    for (const n of [0, 2]) await p.locator('.tile').nth(n).click();
+    await p.locator('.step').nth(1).click(); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/phone-swapping-${s}.png` });
+  }
+  if (name === 'built' && who === 0) {
+    const tap = async (sel, as) => { await p.locator(sel).first().click(); await p.waitForTimeout(700); if (as) await p.screenshot({ path: `${out}/phone-${as}-${s}.png` }); };
+    await tap('.aside >> nth=0', 'improve'); await tap('.quiet'); await tap('.aside >> nth=1', 'who'); await tap('.pieces .pick >> nth=0', 'swap');
+    if (await p.locator('.tile').count()) await tap('.tile >> nth=0', 'swap-on');
+    await tap('.self', 'me');
+  } await c.close(); };
 const tablet = async (code, name, s) => { const { c, p } = await open(size(s), false, { board: code }, '/'); await p.waitForSelector('#lobby .code[aria-label], .tag', { state: 'visible' }); await p.waitForTimeout(1500); await p.screenshot({ path: `${out}/tablet-${name}-${s}.png` }); await c.close(); };
 for (const [code, [name, g]] of list) {
   // The other phones are here too, so the board shows nobody missing.
@@ -50,7 +75,7 @@ for (const [code, [name, g]] of list) {
     socks.push(c);
     for (const s of tabs.split(',')) await tablet(code, name, s);
   }
-  if (phos !== '-') await Promise.all(phos.split(',').flatMap((s) => [phone(code, name, 0, s), ...(name === 'auction' || name === 'over' ? [phone(code, name, 2, s)] : name === 'roll4' ? [phone(code, name, 1, s)] : [])]));
+  if (phos !== '-') await Promise.all(phos.split(',').flatMap((s) => [phone(code, name, 0, s), ...(['auction', 'over', 'trade', 'bigtrade'].includes(name) ? [phone(code, name, name === 'trade' ? 1 : 2, s)] : name === 'roll4' ? [phone(code, name, 1, s)] : [])]));
   for (const c of socks) await c.close();
 }
 await b.close();

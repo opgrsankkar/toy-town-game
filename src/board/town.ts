@@ -56,7 +56,7 @@ export class Town {
   root = new THREE.Group();
   idle: Idle[] = [];
   /** One group per shop plot, filled when somebody buys it. */
-  plots = new Map<number, { group: THREE.Group; paper: THREE.Group; level: number; pop: number }>();
+  plots = new Map<number, { group: THREE.Group; paper: THREE.Group; level: number; pop: number; color: string }>();
   /** Where the dice land. */
   green = { x: 0.75, z: 2.65, r: 2.0 };
   hairs = new Hairs();
@@ -214,16 +214,20 @@ export class Town {
     group.rotation.y = yaw;
     group.add(paper);
     this.root.add(group);
-    this.plots.set(i, { group, paper, level: -1, pop: 1 });
+    this.plots.set(i, { group, paper, level: -1, pop: 1, color: '' });
   }
 
-  /** Puts up, or improves, a shop. */
+  /** Puts up, or improves, a shop. False when it stands there already. */
   build(i: number, level: number, ownerColor: string) {
     const p = this.plots.get(i)!;
-    if (p.level === level) return;
+    if (p.level === level && (level < 0 || p.color === ownerColor)) return false;
     p.level = level;
+    p.color = ownerColor;
     p.group.clear();
-    if (level < 0) return void p.group.add(p.paper);
+    if (level < 0) {
+      p.group.add(p.paper);
+      return true;
+    }
     const k = makeShop(SPACES[i].id, level);
     // The owner's pennant.
     k.add('wood', C.beech, turned([[0, 0], [0.032, 0], [0.026, 1.5], [0, 1.52]], 10), { at: [-0.8, 0.05, 0.62] });
@@ -231,6 +235,7 @@ export class Town {
     k.add('felt', ownerColor, cutout(shape([[0, 0], [0.62, -0.18], [0, -0.4]], 0.04), 0.03, 0.02), { at: [-0.77, 1.52, 0.62], rot: [0, 0.12, 0] });
     p.group.add(k.build());
     p.pop = 0;
+    return true;
   }
 
   private landmark(k: Kit, i: number) {
