@@ -106,10 +106,10 @@ body:not(.tall) .home { left: calc(var(--hoop-x, 50%) - 20.6rem); bottom: 1rem; 
 .post { position: relative; width: calc(var(--w) * 0.92); display: grid; place-items: center; }
 .env { width: 78%; animation: arrive 2.6s both; }
 @keyframes arrive { 0% { transform: translateY(-14rem) rotate(-22deg) scale(0.5); opacity: 0; } 18% { transform: rotate(4deg); opacity: 1; } 26% { transform: none; opacity: 1; } 36% { transform: translateY(4.5rem) scale(0.9); opacity: 1; } 100% { transform: translateY(5rem) scale(0.9); opacity: 1; } }
-.post .note.sheet { background: none; border-radius: 0; position: absolute; left: 0; bottom: auto; width: 100%; padding: 1.2rem 1.5rem 1rem; font-size: 1rem; color: var(--ink); animation: unfold 0.5s 0.72s both cubic-bezier(0.25, 1.4, 0.45, 1); }
+.post .note.sheet { background: #fffaf0; border-radius: 0.6rem; box-shadow: 0 0.3rem 0.9rem rgb(40 25 15 / 0.4); position: absolute; left: 0; bottom: auto; width: 100%; padding: 1.2rem 1.5rem 1rem; font-size: 1rem; color: var(--ink); animation: unfold 0.5s 0.72s both cubic-bezier(0.25, 1.4, 0.45, 1); }
 @keyframes unfold { from { transform: translateY(3rem) scale(0.7, 0.2); opacity: 0; } to { transform: translateY(-1.4rem); opacity: 1; } }
-.to { font-weight: 700; font-size: 1.15rem; }
-.text { font-weight: 500; font-size: 1.5rem; line-height: 1.18; margin: 0.35rem 0 0.4rem; }
+.to { font-weight: 700; font-size: 1.35rem; }
+.text { font-weight: 600; font-size: 1.8rem; line-height: 1.18; color: #24110d; margin: 0.35rem 0 0.4rem; }
 .price.only { justify-content: center; } .price.only img { width: 6.4rem; margin: 0; }
 .pass { width: calc(var(--w) * 0.88); display: grid; justify-items: center; text-align: center; gap: 0.3rem; padding: 1.4rem; }
 .pass img { width: 9rem; margin-top: -3rem; } .pass h2 { font-size: 2rem; } .pass p { font-weight: 500; font-size: 1.15rem; color: var(--soft); }
