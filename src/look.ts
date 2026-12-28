@@ -6,7 +6,7 @@ import { setGlow } from './art/materials.ts';
 import { makePiece } from './art/pieces.ts';
 import { MOODS, Stage } from './board/stage.ts';
 import { Town } from './board/town.ts';
-import { SPOTS } from './board/track.ts';
+import { HALF_TOWN, SPOTS } from './board/track.ts';
 import { PIECES, SHOPS, SPACES, pieceOf } from './shared/town.ts';
 
 const q = new URLSearchParams(location.search);
@@ -36,7 +36,7 @@ lap('shops and pieces');
 const zoom = q.get('zoom');
 if (zoom) {
   const [x, z, r] = zoom.split(',').map(Number);
-  stage.reach = r;
+  stage.reach = r - HALF_TOWN;
   stage.nudge.set(x, 0, z);
 }
 stage.autoQuality = false;

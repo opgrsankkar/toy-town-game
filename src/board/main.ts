@@ -58,7 +58,7 @@ document.getElementById('hud')!.append(speaker, home, lost);
 const frame = { x: 0, y: 0, w: innerWidth, h: innerHeight };
 let still = true;
 function layout() {
-  const W = innerWidth, H = innerHeight, tall = H > W, inLobby = !game || game.phase.k === 'lobby', n = game?.players.length ?? 0;
+  const W = innerWidth, H = innerHeight, tall = H > W, inLobby = !game || game.phase.k === 'lobby';
   document.documentElement.style.fontSize = `${Math.max(12, Math.min(30, (Math.min(W, H) / 800) * 16, (Math.max(W, H) / 1180) * 16))}px`;
   const rem = parseFloat(document.documentElement.style.fontSize);
   document.body.classList.toggle('tall', tall);
@@ -67,8 +67,8 @@ function layout() {
   if (inLobby) Object.assign(frame, tall ? { x: rem * 0.4, y: rem * 14.2, w: W - rem * 0.8, h: H - rem * 31 } : { x: rem * 28.4, y: rem * 0.6, w: W - rem * 29, h: H - rem * 1.2 });
   else if (tall) Object.assign(frame, { x: rem * 0.3, y: rem * 13.8, w: W - rem * 0.6, h: H - rem * 32 });
   else {
-    // Up to four tags fit in the corners the round hoop leaves free. More need a column each side.
-    const side = n > 4 ? rem * 11.9 : rem * 6.5;
+    // The tags have a column on each side of the town.
+    const side = rem * 11.9;
     Object.assign(frame, { x: side, y: rem * 0.3, w: W - side * 2, h: H - rem * 1.6 });
   }
 }

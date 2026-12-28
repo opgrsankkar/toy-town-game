@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setSheen } from '../art/materials.ts';
-import { HOOP } from './track.ts';
+import { HALF_TOWN, edge } from './track.ts';
 import { clamp, lerp } from '../shared/rng.ts';
 
 export type Quality = 'high' | 'medium' | 'low';
@@ -39,7 +39,7 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D tColor, tBlur, tAO;
 uniform float uAO, uTime, uVig;
-uniform mat3 uHoop; // screen to the plane of the hoop, in radii
+uniform mat3 uHoop; // screen to the ground, where the edge of town is at 1
 uniform float uClose;
 uniform vec3 uGrade;
 vec3 aces(vec3 x){ return clamp((x*(2.35*x+0.05))/(x*(2.18*x+0.62)+0.13),0.,1.); }
@@ -48,9 +48,9 @@ void main(){
   vec3 c = texture2D(tColor,vUv).rgb, b = texture2D(tBlur,vUv).rgb;
   float ao = mix(1.0, texture2D(tAO,vUv).r, uAO);
   vec3 shade = mix(vec3(0.38,0.25,0.27),vec3(1.),ao);
-  // The table falls out of focus round the hoop, as in a photograph of something small.
+  // The table falls out of focus round the town, as in a photograph of something small.
   vec3 ground = uHoop * vec3(vUv*2.0-1.0,1.0);
-  float far = smoothstep(1.02,1.5,length(ground.xy/ground.z));
+  float far = smoothstep(1.06,1.5,pow(dot(pow(abs(ground.xy/ground.z),vec2(6.)),vec2(1.)),1./6.));
   far = max(far, uClose * 0.68 * smoothstep(0.23,0.51,abs(vUv.y-0.5)));
   c = mix(c*shade,b*shade,far);
   c += max(b-0.95,0.0)*0.3;
@@ -86,8 +86,8 @@ export class Stage {
   mood: Mood = MOODS.morning;
   /** The part of the screen, in CSS pixels, that the hoop should fill. */
   frame = { x: 0, y: 0, w: innerWidth, h: innerHeight };
-  /** World radius that must stay inside the frame. */
-  reach = HOOP + 0.85;
+  /** How far beyond the edge of town must stay inside the frame. */
+  reach = 0.75;
   private overview = { dist: 0, dx: 0, dy: 0, bottom: 0 };
   private projection = new THREE.Matrix4();
   elevation = 61;
@@ -117,8 +117,8 @@ export class Stage {
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.03;
     const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -(HOOP + 4);
-    sc.right = sc.top = HOOP + 4;
+    sc.left = sc.bottom = -(HALF_TOWN + 5);
+    sc.right = sc.top = HALF_TOWN + 5;
     sc.near = 1;
     sc.far = 70;
     this.scene.add(this.sun, this.sun.target, this.hemi);
@@ -203,8 +203,8 @@ export class Stage {
       let l = 9, r = -9, t = -9, b = 9;
       const v = new THREE.Vector3();
       for (let i = 0; i < 48; i++) {
-        const a = (i / 48) * Math.PI * 2;
-        v.set(Math.cos(a) * this.reach + this.nudge.x, i > 24 ? 0.5 : -0.75, Math.sin(a) * this.reach + this.nudge.z).project(c);
+        const p = edge((i / 48) * Math.PI * 2, this.reach);
+        v.set(p.x + this.nudge.x, i > 24 ? 0.5 : -0.75, p.z + this.nudge.z).project(c);
         l = Math.min(l, v.x);
         r = Math.max(r, v.x);
         b = Math.min(b, v.y);
@@ -248,7 +248,7 @@ export class Stage {
     // Invert the plane projection so even an off-axis close-up blurs at the real rim.
     const m = this.projection.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).elements;
     const u = this.mats.final.uniforms;
-    u.uHoop.value.set(m[0]*HOOP, m[8]*HOOP, m[12], m[1]*HOOP, m[9]*HOOP, m[13], m[3]*HOOP, m[11]*HOOP, m[15]).invert();
+    u.uHoop.value.set(m[0]*HALF_TOWN, m[8]*HALF_TOWN, m[12], m[1]*HALF_TOWN, m[9]*HALF_TOWN, m[13], m[3]*HALF_TOWN, m[11]*HALF_TOWN, m[15]).invert();
     u.uClose.value = close;
   }
 
