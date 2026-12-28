@@ -171,32 +171,42 @@ export class Actors {
     p.busy = true;
     const steps = hops.length, gust = how === 'gust', N = SPACES.length;
     const spot = (n: number): Standing => { const i = (from + n) % N, s = SPOTS[i]; return { x: s.x + (SPACES[i].kind === 'post' ? -0.3 : 0), y: 0.2, z: s.z - 0.36, s: 0.86 }; };
-    let k = 0, t = 0, down = false, wait = breath, start = { ...p.now }, to = spot(1);
+    const float = p.kind === 'balloon', wheel = p.kind === 'van', dive = p.kind === 'whale';
+    let k = 0, down = false, takeoff = performance.now() + breath, start = { ...p.now }, to = spot(1);
     if (how) sound('whoosh');
     // It crouches first, so everybody looks.
     else p.sv = 4;
-    this.jobs.push((dt) => {
-      let ms = dt * 1000;
-      if (wait > 0) { wait -= ms; if (wait > 0) return false; ms = -wait; wait = 0; }
-      t += ms / hops[k];
+    this.jobs.push(() => {
+      const now = performance.now();
+      if (now < takeoff) return false;
+      // Skip only hops fully missed during a stall. Never queue their sounds.
+      while (k + 1 < steps && now >= takeoff + hops[k] + hops[k + 1]) {
+        takeoff += hops[k];
+        start = to;
+        to = spot(++k + 1);
+        down = false;
+      }
+      const t = (now - takeoff) / hops[k];
       // The first part of each hop is in the air; the rest is standing still, longer towards the end.
       const last = k === steps - 1, air = how ? 1 : Math.min(0.72, inAir(steps - 1 - k) / hops[k]), u = clamp(t / air, 0, 1), e = u * u * (3 - 2 * u);
-      p.now = { x: lerp(start.x, to.x, e), z: lerp(start.z, to.z, e), y: lerp(start.y, to.y, e) + Math.sin(u * Math.PI) * (gust ? 1.5 : how ? 0.4 : last ? 1.35 : 0.95), s: lerp(start.s, to.s, e) };
-      p.body.rotation.z = (to.x < start.x ? 1 : -1) * Math.sin(u * Math.PI) * 0.13;
+      const arc = Math.sin(u * Math.PI), rise = float ? 1 - (1 - arc) ** 2 : arc;
+      const height = wheel ? 0.47 : float ? 1.16 : 0.95;
+      p.now = { x: lerp(start.x, to.x, e), z: lerp(start.z, to.z, e), y: lerp(start.y, to.y, e) + rise * (gust ? 1.5 : how ? 0.4 : height * (last ? 1.4 : 1)), s: lerp(start.s, to.s, e) };
+      p.body.rotation.z = (to.x < start.x ? 1 : -1) * arc * (dive ? 0.55 * (1 - 2 * u) : wheel ? 0.08 : float ? -0.18 : p.kind === 'teapot' ? 0.24 : 0.13);
       if (gust) p.g.rotation.y = (k + u) * 3.1416 * 2;
       if (u >= 1 && !down) {
         down = true;
-        p.sv = last ? 9 : 6;
+        p.sv = (last ? 9 : 6) * (float ? 0.38 : wheel ? 0.6 : 1);
         if (last && !how) sound('land'); else sound('hop', k + 1);
         if (last) this.burst(v(to.x, 0.2, to.z), 7, 0.75);
         this.glow((from + k + 1) % N, last);
         land((from + k + 1) % N, k + 1);
       }
       if (t < 1) return false;
-      const over = (t - 1) * hops[k];
+      takeoff += hops[k];
       down = false;
       start = { ...to };
-      if (++k < steps) { t = over / hops[k]; to = spot(k + 1); return false; }
+      if (++k < steps) { to = spot(k + 1); return false; }
       p.now = { ...start };
       p.to = { ...start };
       p.body.rotation.z = 0;
@@ -241,21 +251,25 @@ export class Actors {
   hideDice() { for (const q of this.dice) q.o.visible = false; }
 
   /** Wooden pennies fly from one place to another. */
-  pay(from: THREE.Vector3, to: THREE.Vector3, n: number, ms: number) {
+  pay(from: () => THREE.Vector3, to: () => THREE.Vector3, n: number, ms: number) {
     const coins = change(n).slice(0, 9), gap = Math.min(70, (ms * 0.35) / coins.length), fly = ms - gap * coins.length - 40;
     sound('penny', coins.length, (fly * 0.9) / 1000);
+    // All coins in the stream share one pair of projections per frame.
+    let frame = -1, a: THREE.Vector3, b: THREE.Vector3;
     coins.forEach((c, i) => {
       const o = this.purse[c].pop() ?? makePenny(c, 0.42);
       o.visible = false;
       this.root.add(o);
-      const a = from.clone().add(v(Math.random() * 0.5 - 0.25, 0, Math.random() * 0.5 - 0.25)), b = to.clone().add(v(Math.random() * 0.5 - 0.25, 0, Math.random() * 0.4 - 0.2)), spin = 5 + Math.random() * 4;
+      const drift = Math.random() - 0.5, spin = 5 + Math.random() * 4;
       let t = (-i * gap) / fly;
       this.jobs.push((dt) => {
         t += (dt * 1000) / fly;
         if (t < 0) return false;
         o.visible = true;
         const e = ease(Math.min(1, t));
+        if (frame !== this.time) { frame = this.time; a = from(); b = to(); }
         o.position.lerpVectors(a, b, e);
+        o.position.x += drift * Math.sin(e * Math.PI);
         o.position.y += Math.sin(Math.min(1, t) * Math.PI) * 2.1;
         o.rotation.set((1 - e) * spin, t * 3, (1 - e) * spin * 0.6);
         if (t < 1) return false;
