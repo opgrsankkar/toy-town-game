@@ -67,7 +67,7 @@ function shell(g: Game | null) {
     cash = -1;
     coinKey = deedKey = '-';
     plate.replaceChildren(h('div', { class: 'board', craft: 'wood #dcae74 r=20 depth=6' }, h('button', { class: 'self', 'aria-label': 'About me', onclick: () => { sound('paper'); aboutMe(); } }),
-      h('div', { class: 'swatch', craft: `felt ${c.color} r=16 stitch=#fff6e2 depth=2` }, img('piece-' + p.piece, 'me')),
+      h('div', { class: 'swatch', craft: `felt ${c.cloth} r=16 stitch=#fff6e2 depth=2` }, img('piece-' + p.piece, 'me')),
       h('div', { class: 'who' }, h('span', { class: 'name' }, p.name), h('span', { class: 'round' })),
       h('div', { class: 'cash' }, img('penny-any'), h('b', { class: 'n' })), speaker));
     wallet.replaceChildren(h('div', { class: 'coins' }), h('div', { class: 'tickets' }), h('div', { class: 'pouch', craft: `felt ${c.dark} r=24 stitch=${c.color} depth=3` }, h('div', { class: 'deeds' })));
@@ -111,7 +111,7 @@ function shell(g: Game | null) {
 function deed(g: Game, i: number, foot?: Node) {
   const s = SPACES[i], d = DISTRICTS[s.district!], l = g.lots[i], all = districtOf(s.district!), whole = l.owner !== null && ownsDistrict(g, l.owner, i);
   return h('article', { class: 'deed', craft: 'paper #fff8e8 r=18 depth=2' },
-    h('div', { class: 'head', craft: `felt ${d.color} r=14 stitch=#fff6e2 flat` }, h('span', {}, d.name), h('span', { class: 'set' }, ...all.map((j) => { const b = img('button-' + s.district); if (g.lots[j].owner !== me && j !== i) b.className = 'off'; return b; }))),
+    h('div', { class: 'head', craft: `felt ${d.dark} r=14 stitch=#fff6e2 flat` }, h('span', {}, d.name), h('span', { class: 'set' }, ...all.map((j) => { const b = img('button-' + s.district); if (g.lots[j].owner !== me && j !== i) b.className = 'off'; return b; }))),
     img(picOf(g, i), 'shop'), h('h2', {}, s.name), h('p', { class: 'story' }, l.level ? `${STAGES[l.level]}. Very smart!` : s.story),
     h('div', { class: 'facts' }, h('span', {}, 'Visitors pay you'), coin(l.owner === null ? s.rent[0] : rentOf(g, i), 'small')),
     h('p', { class: 'tip' }, l.level === 3 ? 'It can’t get any better than this.' : l.level ? `Improve it again and it pays ${s.rent[l.level + 1]}.` : whole ? `You have all of ${d.name}, so it pays double. Now you can improve it!` : `Own all ${all.length} in ${d.name} and it pays ${s.rent[0] * 2}.`), foot);
@@ -275,7 +275,7 @@ let plan: Plan | null = null;
 function swapScreen(g: Game) {
   const others = askable(g);
   if (others.length === 1) plan ??= { to: others[0].id, give: { shops: [], money: 0 }, want: { shops: [], money: 0 } };
-  if (!plan) return void screen('who', () => [sash('Swap with…', '#23707f'), h('div', { class: 'pieces few' }, ...others.map((q) => press('pick on', `felt ${pieceOf(q.piece).color} r=18 stitch=#fff6e2 depth=4`, () => { plan = { to: q.id, give: { shops: [], money: 0 }, want: { shops: [], money: 0 } }; swapScreen(game!); }, 'hop', img('piece-' + q.piece), h('span', {}, q.name)))), back()]);
+  if (!plan) return void screen('who', () => [sash('Swap with…', '#23707f'), h('div', { class: 'pieces few' }, ...others.map((q) => press('pick on', `felt ${pieceOf(q.piece).cloth} r=18 stitch=#fff6e2 depth=4`, () => { plan = { to: q.id, give: { shops: [], money: 0 }, want: { shops: [], money: 0 } }; swapScreen(game!); }, 'hop', img('piece-' + q.piece), h('span', {}, q.name)))), back()]);
   const pl = plan, to = player(g, pl.to), m = player(g, me!), go = press('main', GO, () => { say({ t: 'offer', ...pl }); doing = ''; plan = null; }, 'tap', h('b', {}, `Ask ${to.name}`));
   const ready = () => { go.disabled = !pl.give.shops.length && !pl.want.shops.length; };
   // A felt tray for each side: tap a place to put it in the swap, and count out pennies.
@@ -386,7 +386,7 @@ function late() {
 }
 const grid = (g: Game, mine: PieceId | null, pick: (id: PieceId) => void) => h('div', { class: 'pieces', role: 'radiogroup', 'aria-label': 'Your piece' }, ...PIECES.map((p) => {
   const who = g.players.find((q) => q.piece === p.id && q.id !== me), on = mine === p.id;
-  const b = h('button', { class: 'pick' + (on ? ' on' : ''), craft: on ? `felt ${p.color} r=18 stitch=#fff6e2 depth=4` : who ? 'tray #b8a184 r=18' : 'wood #e2bd8b r=18 depth=5', role: 'radio', 'aria-checked': String(on), 'aria-label': p.name + (who ? `, taken by ${who.name}` : ''), onclick: () => { sound('hop', PIECES.indexOf(p)); buzz(12); pick(p.id); } }, img('piece-' + p.id), who ? h('span', { class: 'taken' }, who.name) : h('span', { class: 'pname' }, p.name.replace('Ice-cream v', 'V')));
+  const b = h('button', { class: 'pick' + (on ? ' on' : ''), craft: on ? `felt ${p.cloth} r=18 stitch=#fff6e2 depth=4` : who ? 'tray #b8a184 r=18' : 'wood #e2bd8b r=18 depth=5', role: 'radio', 'aria-checked': String(on), 'aria-label': p.name + (who ? `, taken by ${who.name}` : ''), onclick: () => { sound('hop', PIECES.indexOf(p)); buzz(12); pick(p.id); } }, img('piece-' + p.id), who ? h('span', { class: 'taken' }, who.name) : h('span', { class: 'pname' }, p.name.replace('Ice-cream v', 'V')));
   b.disabled = !!who;
   return b;
 }));

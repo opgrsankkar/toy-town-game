@@ -32,8 +32,10 @@ body[data-crowd='4']:not(.tall) .tag { height: 10.3rem; }
 .cash .n.long { font-size: 3rem; line-height: 1.34; }
 .who { position: absolute; left: -0.35rem; top: -0.7rem; width: 5.5rem; height: 6.1rem; object-fit: contain; transition: transform 0.4s cubic-bezier(0.3, 1.7, 0.5, 1); transform-origin: 50% 90%; }
 .shops { display: flex; flex-wrap: wrap; align-items: center; height: 2.3rem; margin-top: 0.1rem; }
+/* A cream strip behind the buttons: some are the colour of the card. */
+.shops:has(img) { width: fit-content; max-width: 100%; margin-left: -0.35rem; padding: 0 0.42rem 0 0.28rem; border-radius: 0.8rem; background: #efe0c0; box-shadow: 0 0.1rem 0.2rem rgb(40 20 10 / 0.35); }
 .shops img { width: 1.62rem; margin-right: -0.16rem; animation: sew 0.5s cubic-bezier(0.3, 1.8, 0.5, 1); }
-body[data-crowd='4']:not(.tall) .shops:has(img:nth-child(6)) img, .shops:has(img:nth-child(8)) img { width: 1.18rem; margin-right: -0.2rem; margin-bottom: -0.25rem; }
+body[data-crowd='4']:not(.tall) .shops:has(img:nth-child(6)) img, body[data-crowd='4'].tall .shops:has(img:nth-child(7)) img, .shops:has(img:nth-child(8)) img { width: 1.18rem; margin-right: -0.2rem; margin-bottom: -0.25rem; }
 @keyframes sew { from { transform: scale(0) rotate(-120deg); } }
 .tag.on { transform: scale(1.09); z-index: 2; }
 .tag.on::after { content: ''; position: absolute; inset: 0.05rem; border-radius: 1.4rem; box-shadow: 0 0 0 0.2rem #ffdf79, 0 0 0 0.32rem #613919; pointer-events: none; }
@@ -41,7 +43,7 @@ body[data-crowd='4']:not(.tall) .shops:has(img:nth-child(6)) img, .shops:has(img
 @keyframes eager { 0%, 50%, 100% { translate: 0 0; } 25% { translate: 0 -0.35rem; } }
 .tag.out { opacity: 0.5; filter: saturate(0.3); }
 .tag.away .who { opacity: 0.55; filter: saturate(0.4); }
-.note { position: absolute; left: 1rem; bottom: 0.35rem; font-weight: 600; font-size: 1rem; color: var(--ink); background: var(--cream); border-radius: 0.5rem; padding: 0.12rem 0.5rem 0.16rem; z-index: 1; }
+.note { position: absolute; left: 1rem; bottom: -0.8rem; font-weight: 600; font-size: 1rem; color: var(--ink); background: var(--cream); border-radius: 0.5rem; padding: 0.12rem 0.5rem 0.16rem; z-index: 1; }
 .note:empty { display: none; }
 .up { animation: up 1.4s; }
 .down { animation: down 1.4s; }

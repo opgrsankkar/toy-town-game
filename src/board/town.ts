@@ -256,7 +256,9 @@ export class Town {
     // The owner's pennant.
     k.add('wood', C.beech, turned([[0, 0], [0.032, 0], [0.026, 1.5], [0, 1.52]], 10), { at: [-0.8, 0.05, 0.62] });
     k.add('paint', ownerColor, ball(0.075, 12, 9), { at: [-0.8, 1.6, 0.62] });
-    k.add('felt', ownerColor, cutout(shape([[0, 0], [0.62, -0.18], [0, -0.4]], 0.04), 0.03, 0.02), { at: [-0.77, 1.52, 0.62], rot: [0, 0.12, 0] });
+    // Cream round the edge, because the roof behind may be the same colour.
+    k.add('felt', '#fff3d6', cutout(shape([[-0.02, 0.09], [0.8, -0.18], [-0.02, -0.49]], 0.04), 0.03, 0.01), { at: [-0.77, 1.52, 0.6], rot: [0, 0.12, 0] });
+    k.add('felt', ownerColor, cutout(shape([[0, 0], [0.62, -0.18], [0, -0.4]], 0.04), 0.03, 0.02), { at: [-0.77, 1.52, 0.635], rot: [0, 0.12, 0] });
     p.group.add(k.build());
     p.pop = 0;
     return true;

@@ -161,7 +161,7 @@ sheet['penny-blank'] = () => photo(makePenny(-1), { w: 200, h: 200, el: 66 });
 for (const n of [1, 5, 10]) sheet['penny-' + n] = () => photo(makePenny(n), { w: 200, h: 200, el: 66 });
 for (const [id, d] of Object.entries(DISTRICTS)) sheet['button-' + id] = () => {
   const k = new Kit();
-  k.add('paint', d.color, turned([[0, 0], [0.5, 0], [0.56, 0.05], [0.56, 0.13], [0.46, 0.17], [0.4, 0.11], [0, 0.11]], 34, 0.03));
+  k.add('paint', '#' + new THREE.Color(d.color).lerp(new THREE.Color(d.dark), 0.4).getHexString(), turned([[0, 0], [0.5, 0], [0.56, 0.05], [0.56, 0.13], [0.46, 0.17], [0.4, 0.11], [0, 0.11]], 34, 0.03));
   for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.add('enamel', d.dark, turned([[0, 0], [0.065, 0], [0.065, 0.012], [0, 0.012]], 14, 0.004), { at: [a * 0.13, 0.108, b * 0.13] });
   for (const s of [-1, 1]) k.add('yarn', '#fff6e2', tube([v3(-0.13, 0.12, s * 0.13), v3(0, 0.17, 0), v3(0.13, 0.12, -s * 0.13)], 0.035, 8, 6));
   return photo(group(k), { w: 120, h: 120, el: 72, pad: 0.84 });

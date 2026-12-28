@@ -144,15 +144,20 @@ export class Actors {
       if (was) this.root.remove(was.o);
       this.badges.delete(i);
       if (q) {
-        // The owner's button, sewn on the corner of the patch.
+        // The owner's button, on a scrap of cream felt so it shows on a street of any colour.
         const k = new Kit(), s = SPOTS[i], c = pieceOf(q.piece);
-        k.add('paint', c.color, turned([[0, 0], [0.2, 0], [0.235, 0.03], [0.235, 0.07], [0.19, 0.095], [0.165, 0.06], [0, 0.06]], 24, 0.015));
-        for (const a of [-1, 1]) for (const b of [-1, 1]) k.add('enamel', c.dark, turned([[0, 0], [0.03, 0], [0.03, 0.006], [0, 0.006]], 10, 0.002), { at: [a * 0.056, 0.06, b * 0.056], shadow: false });
-        // A gold star for every improvement, big enough to count from the other side of the table.
-        for (let n = 0; n < level; n++) k.add('felt', '#ffd25e', cutout(starShape(0.2, 0.52, 5, 0.03), 0.05, 0.02), { at: [-0.5 - (level - 1 - n) * 0.38, 0.03, 0.02], rot: [-Math.PI / 2, 0, 0.2 - n * 0.2] });
+        k.add('felt', '#fff3d6', turned([[0, 0], [0.33, 0], [0.33, 0.035], [0, 0.035]], 28, 0.012));
+        k.add('paint', c.color, turned([[0, 0], [0.22, 0], [0.255, 0.03], [0.255, 0.07], [0.205, 0.095], [0.18, 0.06], [0, 0.06]], 24, 0.015), { at: [0, 0.035, 0] });
+        for (const a of [-1, 1]) for (const b of [-1, 1]) k.add('enamel', c.dark, turned([[0, 0], [0.034, 0], [0.034, 0.006], [0, 0.006]], 10, 0.002), { at: [a * 0.062, 0.095, b * 0.062], shadow: false });
+        // A gold star for every improvement, big enough to count from the other side of the table, edged so it shows on yellow too.
+        for (let n = 0; n < level; n++) {
+          const at = -0.52 - (level - 1 - n) * 0.38, rot: [number, number, number] = [-Math.PI / 2, 0, 0.2 - n * 0.2];
+          k.add('felt', '#6b3f16', cutout(starShape(0.26, 0.52, 5, 0.03), 0.03, 0.01), { at: [at, 0.012, 0.02], rot });
+          k.add('felt', '#ffd25e', cutout(starShape(0.2, 0.52, 5, 0.03), 0.05, 0.02), { at: [at, 0.045, 0.02], rot });
+        }
         const o = k.build();
         o.rotation.y = s.yaw;
-        o.position.copy(v(0.76, 0.235, -0.76).applyAxisAngle(v(0, 1, 0), s.yaw).add(v(s.x, 0, s.z)));
+        o.position.copy(v(0.7, 0.235, -0.72).applyAxisAngle(v(0, 1, 0), s.yaw).add(v(s.x, 0, s.z)));
         this.root.add(o);
         this.badges.set(i, { owner: q.id, level, o, pop: still ? 1 : 0 });
       }

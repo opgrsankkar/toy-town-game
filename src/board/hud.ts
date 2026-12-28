@@ -28,8 +28,8 @@ export class Tags {
       document.body.dataset.crowd = String(Math.max(half, 1));
       g?.players.forEach((p, i) => {
         const c = pieceOf(p.piece), money = h('b', { class: 'n' }), shops = h('div', { class: 'shops' }), passes = h('div', { class: 'passes' }), note = h('span', { class: 'note' });
-        const el = h('div', { class: 'tag', craft: `felt ${c.color} r=22 stitch=#fff6e2 depth=4` },
-          h('div', { class: 'slip', craft: 'linen #fbf0d8 r=13' }, h('span', { class: 'name', style: p.name.length > 8 ? `font-size:${(1.22 * 8.4) / p.name.length}rem` : '' }, p.name), h('div', { class: 'cash' }, money, img('penny-any'))),
+        const el = h('div', { class: 'tag', craft: `felt ${c.cloth} r=22 stitch=#f3e6cc depth=4` },
+          h('div', { class: 'slip', craft: 'linen #efe0c0 r=13' }, h('span', { class: 'name', style: p.name.length > 8 ? `font-size:${(1.22 * 8.4) / p.name.length}rem` : '' }, p.name), h('div', { class: 'cash' }, money, img('penny-any'))),
           img('piece-' + p.piece, 'who'), shops, passes, note);
         (i < half ? this.a : this.b).append(el);
         this.tags.set(p.id, { el, money, shops, passes, n: -1, note });

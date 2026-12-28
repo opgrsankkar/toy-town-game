@@ -19,16 +19,16 @@ export interface Space {
   build: number;
 }
 export const DISTRICTS: Record<DistrictId, { name: string; color: string; dark: string }> = {
-  crumb: { name: 'Crumb Lane', color: '#f0b540', dark: '#a86f14' },
-  stitch: { name: 'Button Row', color: '#e88f9d', dark: '#a84c60' },
-  pond: { name: 'Puddleside', color: '#5fb4c4', dark: '#23707f' },
-  crooked: { name: 'Crooked Mile', color: '#a5714a', dark: '#6b4226' },
-  drizzle: { name: 'Drizzle Rise', color: '#93a3b4', dark: '#46586b' },
-  orchard: { name: 'Hedgehog Green', color: '#4f8f5c', dark: '#2c5c3b' },
-  tinker: { name: 'Clatter Street', color: '#e2694a', dark: '#99381f' },
-  rumpus: { name: 'Rumpus Row', color: '#4a68b8', dark: '#2c4180' },
-  story: { name: 'Long Ago Lane', color: '#a82f4b', dark: '#7a1d34' },
-  lantern: { name: 'Tiptoe Hill', color: '#845488', dark: '#54305a' },
+  crumb: { name: 'Crumb Lane', color: '#d6aa58', dark: '#a86f14' },
+  stitch: { name: 'Button Row', color: '#d5929b', dark: '#a84c60' },
+  pond: { name: 'Puddleside', color: '#6ba5ae', dark: '#23707f' },
+  crooked: { name: 'Crooked Mile', color: '#967052', dark: '#6b4226' },
+  drizzle: { name: 'Drizzle Rise', color: '#9aa5b0', dark: '#46586b' },
+  orchard: { name: 'Hedgehog Green', color: '#62896a', dark: '#2c5c3b' },
+  tinker: { name: 'Clatter Street', color: '#c67459', dark: '#99381f' },
+  rumpus: { name: 'Rumpus Row', color: '#5b70a0', dark: '#2c4180' },
+  story: { name: 'Long Ago Lane', color: '#944453', dark: '#7a1d34' },
+  lantern: { name: 'Tiptoe Hill', color: '#7f638a', dark: '#54305a' },
 };
 const shop = (district: DistrictId, id: string, words: string, big: 0 | 1 | 2, story: string, price: number, rent: number[], build: number): Space => ({ id, kind: 'shop', lines: words.split('/'), big, name: words.replace('/', ' '), story, district, price, rent, build });
 const place = (kind: SpaceKind, id: string, words: string, big: 0 | 1 | 2, story: string): Space => ({ id, kind, lines: words.split('/'), big, name: words.replace('/', ' '), story, price: 0, rent: [], build: 0 });
@@ -79,14 +79,15 @@ export const SHOPS = SPACES.map((s, i) => ({ s, i })).filter((x) => x.s.kind ===
 export const districtOf = (d: DistrictId) => SHOPS.filter((x) => x.s.district === d).map((x) => x.i);
 
 export type PieceId = 'fox' | 'whale' | 'teapot' | 'cactus' | 'balloon' | 'toadstool' | 'owl' | 'van';
-export const PIECES: { id: PieceId; name: string; color: string; dark: string }[] = [
-  { id: 'fox', name: 'Fox', color: '#ee8434', dark: '#9c4a10' },
-  { id: 'whale', name: 'Whale', color: '#3f7fc4', dark: '#1f4a80' },
-  { id: 'toadstool', name: 'Toadstool', color: '#d8413a', dark: '#8a1f1c' },
-  { id: 'cactus', name: 'Cactus', color: '#5da04a', dark: '#2f6424' },
-  { id: 'balloon', name: 'Balloon', color: '#f4c032', dark: '#8f6605' },
-  { id: 'owl', name: 'Owl', color: '#8a62b0', dark: '#54357a' },
-  { id: 'teapot', name: 'Teapot', color: '#2fa39a', dark: '#12645e' },
-  { id: 'van', name: 'Ice-cream van', color: '#ee8fb0', dark: '#a8476b' },
+/** `cloth` is the quieter shade for anything large, like a player's card. */
+export const PIECES: { id: PieceId; name: string; color: string; dark: string; cloth: string }[] = [
+  { id: 'fox', name: 'Fox', color: '#ee8434', dark: '#9c4a10', cloth: '#bd7d50' },
+  { id: 'whale', name: 'Whale', color: '#3f7fc4', dark: '#1f4a80', cloth: '#547a9c' },
+  { id: 'toadstool', name: 'Toadstool', color: '#d8413a', dark: '#8a1f1c', cloth: '#a65650' },
+  { id: 'cactus', name: 'Cactus', color: '#5da04a', dark: '#2f6424', cloth: '#6f8b61' },
+  { id: 'balloon', name: 'Balloon', color: '#f4c032', dark: '#8f6605', cloth: '#c9a655' },
+  { id: 'owl', name: 'Owl', color: '#8a62b0', dark: '#54357a', cloth: '#7f6e96' },
+  { id: 'teapot', name: 'Teapot', color: '#2fa39a', dark: '#12645e', cloth: '#558a85' },
+  { id: 'van', name: 'Ice-cream van', color: '#ee8fb0', dark: '#a8476b', cloth: '#c48e9e' },
 ];
 export const pieceOf = (id: PieceId) => PIECES.find((p) => p.id === id)!;
