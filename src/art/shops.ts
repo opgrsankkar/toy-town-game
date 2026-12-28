@@ -309,6 +309,128 @@ const LOOKS: Record<string, Look> = {
     },
     yard: (k) => barrel(k, 0.68, 0.74, '#4c5f96', '#e8674c'),
   },
+  sunny: {
+    wall: '#fdeec6', trim: C.white, door: '#3e8f9f', roof: 'gable', awning: ['#f2b63c', C.white],
+    topper(k, y, z) {
+      // Half a sun, looking over the top of a cloud to see whether it may come out.
+      const t = new Kit();
+      for (let i = 0; i < 9; i++) {
+        const a = 0.12 + (i / 8) * (Math.PI - 0.24), r = i % 2 ? 0.6 : 0.7;
+        t.add('felt', i % 2 ? '#f0945a' : '#f2b63c', cutout(shape([[-0.075, 0.36], [0.075, 0.36], [0, r]], 0.03), 0.035, 0.02), { at: [0, 0.16, -0.06], rot: [0, 0, a - HALF] });
+      }
+      t.add('felt', '#f8cf52', ball(0.4, 24, 16), { at: [0, 0.16, -0.04], scale: [1, 1, 0.42] });
+      for (const e of [-1, 1]) t.add('enamel', '#4a2f1c', ball(0.034, 9, 7), { at: [e * 0.13, 0.33, 0.115], scale: [1, 1.25, 0.6], shadow: false });
+      for (const e of [-1, 1]) t.add('felt', '#f0945a', ball(0.055, 9, 7), { at: [e * 0.23, 0.27, 0.1], scale: [1, 0.75, 0.35], shadow: false });
+      for (const [x, yy, r] of [[-0.42, 0.02, 0.2], [-0.17, 0.05, 0.24], [0.13, 0.03, 0.25], [0.4, 0.0, 0.2]] as const) t.add('cotton', '#ffffff', ball(r, 18, 12), { at: [x, yy, 0.16], scale: [1.08, 0.86, 0.72] });
+      t.into(k, new THREE.Matrix4().makeTranslation(0, y + 0.08, z));
+    },
+    yard: (k) => barrel(k, 0.68, 0.74, '#46586b', '#f2b63c'),
+  },
+  cloud: {
+    wall: '#dfe9f0', trim: C.white, door: '#4a68b8', roof: 'hip',
+    topper(k, y, z) {
+      // A cloud on a rope, so it can't wander off. It leaks a little.
+      const t = new Kit();
+      for (const [x, yy, d, r] of [[-0.4, 0, 0, 0.23], [-0.14, 0.14, 0, 0.3], [0.2, 0.1, 0, 0.29], [0.46, -0.02, 0, 0.21], [0, -0.05, 0.12, 0.28], [-0.24, -0.05, 0.1, 0.22], [0.26, -0.06, 0.1, 0.22]] as const) t.add('cotton', '#ffffff', ball(r, 18, 12), { at: [x, yy, d], scale: [1.05, 0.9, 0.85] });
+      for (const [x, l, c] of [[-0.34, 0.2, '#4a68b8'], [-0.12, 0.3, '#5fb4c4'], [0.12, 0.2, '#4a68b8'], [0.35, 0.28, '#5fb4c4']] as const) {
+        t.add('yarn', C.cream, tube([v3(x, -0.16, 0.2), v3(x, -0.16 - l, 0.24)], 0.009, 2, 4));
+        t.add('enamel', c, turned([[0, 0], [0.055, 0.05], [0.05, 0.09], [0, 0.19]], 12), { at: [x, -0.24 - l, 0.24] });
+      }
+      t.into(k, new THREE.Matrix4().makeTranslation(0, y + 0.52, z));
+      k.add('yarn', '#e6c58e', tube([v3(0.42, y + 0.44, z), v3(0.62, y + 0.1, z + 0.2), v3(0.74, y - 0.3, z + 0.5)], 0.022, 14, 6));
+    },
+    yard(k) {
+      // The parking post, with a face like a clock.
+      k.add('paint', '#e2694a', turned([[0, 0], [0.09, 0], [0.045, 0.06], [0.045, 0.66], [0, 0.66]], 14), { at: [0.72, 0, 0.72] });
+      k.add('paint', '#f2b63c', turned([[0, -0.05], [0.15, -0.05], [0.15, 0.05], [0, 0.05]], 22, 0.02), { at: [0.72, 0.76, 0.72], rot: [HALF - 0.3, 0, 0] });
+      k.add('paper', '#fff9ea', turned([[0, 0], [0.11, 0], [0.11, 0.012], [0, 0.012]], 20), { at: [0.72, 0.775, 0.768], rot: [HALF - 0.3, 0, 0], shadow: false });
+      k.add('enamel', '#c2324a', block(0.02, 0.1, 0.012, 0.004, 1), { at: [0.735, 0.79, 0.79], rot: [-0.3, 0, -0.6], shadow: false });
+    },
+  },
+  rooster: {
+    wall: '#f3e2bd', trim: C.white, door: '#c2324a', roof: 'gable',
+    topper(k, y, z) {
+      // A weathercock with a good deal of tail.
+      k.add('brass', C.brass, turned([[0, 0], [0.1, 0], [0.035, 0.08], [0.028, 0.3], [0, 0.3]], 12), { at: [0, y - 0.04, z] });
+      k.add('brass', C.brass, tube([v3(-0.52, y + 0.2, z), v3(0.5, y + 0.2, z)], 0.026, 2, 8));
+      k.add('paint', '#e2694a', cutout(shape([[0, 0.12], [0.2, 0], [0, -0.12]], 0.02), 0.03, 0.015), { at: [0.47, y + 0.2, z] });
+      k.add('paint', '#e2694a', cutout(shape([[0.08, 0], [0.16, 0.11], [-0.06, 0.11], [-0.14, 0], [-0.06, -0.11], [0.16, -0.11]], 0.02), 0.03, 0.015), { at: [-0.5, y + 0.2, z] });
+      const t = new Kit(), tail = ['#3f7a58', '#4a68b8', '#c2324a', '#f2b63c'];
+      tail.forEach((c, i) => t.add('felt', c, cutout(shape([[0, -0.06], [-0.22, 0.06], [-0.36, 0.3], [-0.3, 0.42], [-0.2, 0.36], [-0.12, 0.2], [0.04, 0.08]], 0.05), 0.05, 0.022), { at: [-0.13, 0.12, (i - 1.5) * 0.035], rot: [0, 0, 0.42 - i * 0.36] }));
+      t.add('felt', '#fff6e2', ball(0.25, 20, 14), { at: [0.02, 0.12, 0], scale: [1.22, 0.92, 0.62] });
+      t.add('felt', '#fff6e2', cutout(shape([[-0.02, 0], [0.24, 0], [0.33, 0.36], [0.27, 0.47], [0.14, 0.45], [0.07, 0.28]], 0.07), 0.11, 0.05), { at: [0, 0.12, 0] });
+      t.add('felt', '#d0a060', cutout(shape([[-0.2, 0.07], [0.1, 0.09], [0.08, -0.06], [-0.05, -0.1], [-0.2, -0.02]], 0.06), 0.03, 0.02), { at: [0.0, 0.12, 0.155] });
+      for (const [a, b, r] of [[0.13, 0.6, 0.06], [0.2, 0.63, 0.07], [0.27, 0.59, 0.055]] as const) t.add('felt', '#d23f36', ball(r, 10, 8), { at: [a, b, 0], scale: [0.85, 1.1, 0.6] });
+      t.add('felt', '#d23f36', ball(0.055, 9, 7), { at: [0.33, 0.4, 0.03], scale: [0.7, 1.3, 0.6] });
+      t.add('felt', C.apricot, new THREE.ConeGeometry(0.055, 0.16, 8), { at: [0.42, 0.5, 0], rot: [0, 0, -HALF] });
+      t.add('enamel', '#2a1d20', ball(0.028, 9, 7), { at: [0.24, 0.52, 0.11], shadow: false });
+      t.into(k, new THREE.Matrix4().makeTranslation(-0.02, y + 0.36, z));
+    },
+    yard: (k) => crate(k, 0.64, 0.78, '#f2b63c', 0.95, 0.2),
+  },
+  book: {
+    wall: '#f4e2c6', trim: C.white, door: '#2c4180', roof: 'gable',
+    topper(k, y, z) {
+      // A book as wide as the house, left open at the good bit.
+      const t = new Kit();
+      t.add('felt', '#2f6f7f', block(1.36, 0.05, 0.86, 0.02), { at: [0, -0.02, 0] });
+      for (const s of [-1, 1]) {
+        const n = 7, g = new THREE.PlaneGeometry(0.63, 0.78, 10, 1).rotateX(-HALF), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) { const u = (p.getX(i) / 0.63 + 0.5) * (s > 0 ? 1 : -1) + (s > 0 ? 0 : 1); p.setY(i, 0.05 + Math.sin(Math.min(1, u * 1.12) * Math.PI) * 0.1); }
+        g.computeVertexNormals();
+        t.add('paper', '#fffaf0', block(0.63, 0.07, 0.78, 0.015), { at: [s * 0.325, 0.03, 0] });
+        t.add('paper', '#fffdf6', g, { at: [s * 0.325, 0.02, 0] });
+        for (let i = 0; i < n; i++) if (s < 0 || i > 2) t.stitch(i ? '#7b6a5c' : '#c2324a', [0, 1, 2, 3].map((j) => { const u = 0.17 + j * (i === n - 1 ? 0.13 : 0.23); return v3(s * 0.325 + (u - 0.5) * 0.63, 0.082 + Math.sin(Math.min(1, (s > 0 ? u : 1 - u) * 1.12) * Math.PI) * 0.1, -0.28 + i * 0.095); }), { len: 0.075, gap: 0.03, thick: 0.013 });
+      }
+      // The picture on the right-hand page: a hill, a moon and a very small house.
+      t.add('felt', '#6b9142', cutout(shape([[-0.22, 0], [0.22, 0], [0.12, 0.13], [-0.06, 0.1]], 0.04), 0.012, 0.008), { at: [0.33, 0.135, -0.1], rot: [-HALF, 0, 0], shadow: false });
+      t.add('felt', '#f2b63c', ball(0.055, 12, 8), { at: [0.45, 0.14, -0.29], scale: [1, 0.3, 1], shadow: false });
+      t.add('felt', '#e2694a', cutout(shape([[-0.06, 0], [0.06, 0], [0.06, 0.07], [0, 0.14], [-0.06, 0.07]], 0.01), 0.012, 0.008), { at: [0.24, 0.15, -0.19], rot: [-HALF, 0, 0], shadow: false });
+      t.add('ribbon', '#d23f36', block(0.09, 0.012, 0.95, 0.004, 1), { at: [0.02, 0.09, 0.14] });
+      t.add('ribbon', '#d23f36', cutout(shape([[-0.045, 0], [0.045, 0], [0.045, -0.24], [0, -0.18], [-0.045, -0.24]]), 0.01, 0.006), { at: [0.02, 0.09, 0.6], rot: [-0.35, 0, 0] });
+      t.into(k, new THREE.Matrix4().makeRotationX(0.62).setPosition(0, y + 0.2, z + 0.02));
+    },
+    yard: (k) => barrel(k, 0.68, 0.76, '#7a1d34', '#fff6e2'),
+  },
+  dragon: {
+    wall: '#e9e2cf', trim: C.white, door: '#a82f4b', roof: 'gable',
+    topper(k, y, z) {
+      // He doesn't fit. Head out of one side, tail out of the other, trying not to snore.
+      const t = new Kit(), g = '#5f9d54', belly = '#f2d680';
+      t.add('felt', g, tube([v3(-0.02, -0.2, 0), v3(0.1, 0.12, 0.02), v3(0.24, 0.34, 0.06), v3(0.36, 0.46, 0.1)], 0.15, 22, 14));
+      t.add('felt', g, ball(0.2, 18, 13), { at: [0.38, 0.52, 0.12], scale: [1.05, 0.95, 0.95] });
+      t.add('felt', g, ball(0.16, 18, 12), { at: [0.56, 0.45, 0.17], scale: [1.2, 0.72, 0.95] });
+      t.add('felt', belly, ball(0.14, 14, 10), { at: [0.56, 0.39, 0.18], scale: [1.15, 0.5, 0.9] });
+      for (const e of [0.06, 0.24]) t.add('enamel', '#2f5a30', ball(0.02, 7, 5), { at: [0.72, 0.49, e], shadow: false });
+      for (const e of [-0.02, 0.26]) t.add('felt', '#f8d775', new THREE.ConeGeometry(0.045, 0.17, 9), { at: [0.3, 0.74, e], rot: [0, 0, 0.35] });
+      // One eye, happily shut.
+      t.stitch('#23401f', [v3(0.39, 0.57, 0.305), v3(0.435, 0.535, 0.31), v3(0.48, 0.565, 0.305)], { up: v3(0, 0, 1), len: 0.05, gap: 0.004, thick: 0.018 });
+      t.add('felt', C.apricot, ball(0.04, 8, 6), { at: [0.52, 0.47, 0.31], scale: [1, 0.7, 0.4], shadow: false });
+      for (let i = 0; i < 4; i++) t.add('felt', '#e2694a', cutout(shape([[-0.075, 0], [0.075, 0], [0, 0.15]], 0.02), 0.035, 0.015), { at: [-0.1 + i * 0.105, 0.08 + i * 0.165, 0.01 + i * 0.012], rot: [0, 0, 0.9 - i * 0.1] });
+      t.add('felt', g, tube([v3(-0.36, -0.22, 0.02), v3(-0.5, 0.1, 0.05), v3(-0.66, 0.3, 0.08), v3(-0.58, 0.52, 0.09)], 0.085, 22, 11));
+      t.add('felt', '#e2694a', cutout(shape([[0, 0.2], [0.13, 0.02], [0, -0.09], [-0.13, 0.02]], 0.02), 0.05, 0.022), { at: [-0.56, 0.59, 0.09], rot: [0, 0, -0.5] });
+      t.add('felt', g, ball(0.084, 12, 9), { at: [-0.58, 0.52, 0.09] });
+      for (const [a, b, r] of [[0.86, 0.6, 0.06], [0.94, 0.75, 0.08]] as const) t.add('cotton', C.white, fluff(a * 50, 2), { at: [a, b, 0.17], scale: r });
+      t.into(k, new THREE.Matrix4().makeTranslation(-0.04, y + 0.02, z));
+    },
+    yard: (k) => crate(k, 0.64, 0.78, '#f2b63c', 0.95, -0.2),
+  },
+  wizard: {
+    wall: '#e6dcee', trim: C.white, door: '#f0b540', roof: 'cone', body: 'round',
+    topper(k, y, z) {
+      // The hat is on the roof, so the wizard must be out.
+      const t = new Kit(), c = '#3d4a8f';
+      t.add('felt', c, turned([[0, 0.03], [0.44, 0.04], [0.78, -0.06], [0.82, -0.02], [0.76, 0.05], [0.46, 0.14], [0.34, 0.48], [0.2, 0.84], [0, 0.88]], 34));
+      t.add('felt', c, tube([v3(0, 0.76, 0), v3(0.03, 0.98, 0.02), v3(0.16, 1.14, 0.05), v3(0.34, 1.1, 0.08)], 0.125, 18, 12));
+      t.add('felt', c, new THREE.ConeGeometry(0.122, 0.26, 14), { at: [0.45, 1.065, 0.095], rot: [0.1, 0, -1.86] });
+      t.add('felt', c, ball(0.124, 14, 10), { at: [0.34, 1.1, 0.08] });
+      t.add('ribbon', '#f2b63c', turned([[0.462, 0.12], [0.485, 0.14], [0.45, 0.27], [0.425, 0.27]], 30));
+      t.add('brass', '#f0cd80', cutout(shape([[-0.1, -0.09], [0.1, -0.09], [0.1, 0.09], [-0.1, 0.09]], 0.02), 0.025, 0.012), { at: [0, 0.2, 0.475], rot: [-0.25, 0, 0] });
+      for (const [a, h, r, sz] of [[-0.42, 0.42, 0.385, 0.09], [0.36, 0.5, 0.355, 0.075], [0.02, 0.62, 0.31, 0.1], [-0.3, 0.78, 0.245, 0.06], [0.85, 0.36, 0.4, 0.07], [-0.95, 0.36, 0.4, 0.07]] as const) t.add('felt', '#f8d775', cutout(starShape(sz, 0.5), 0.02, 0.012), { at: [Math.sin(a) * r, h, Math.cos(a) * r], rot: [-0.32, a, 0.2], shadow: false });
+      t.into(k, new THREE.Matrix4().makeRotationZ(-0.05).setPosition(0, y, z));
+    },
+    yard: (k) => barrel(k, 0.72, 0.7, '#7a1d34', '#b596c9'),
+  },
   tuba: {
     wall: '#eef0ee', trim: C.white, door: '#f0b540', roof: 'gable', awning: ['#f2b63c', C.white],
     topper(k, y, z) {
@@ -390,7 +512,7 @@ const LOOKS: Record<string, Look> = {
   },
 };
 
-const LEAN: Record<string, number> = { fish: 0.6, seeds: 0.6, kites: 0.35, inn: 0.55, socks: 0.3, stars: 0.3, bell: 0.3, elbow: 0.25, tuba: 0.3, slipper: 0.15 };
+const LEAN: Record<string, number> = { fish: 0.6, seeds: 0.6, kites: 0.35, inn: 0.55, socks: 0.3, stars: 0.3, bell: 0.3, elbow: 0.25, tuba: 0.3, slipper: 0.15, sunny: 0.45, rooster: 0.35, cloud: 0.15, dragon: 0.25 };
 /** Builds a shop. `level` 0 is newly bought; 1 to 3 are the improvements. */
 export function makeShop(id: string, level = 0): Kit {
   const L = LOOKS[id], s = SPACES.find((x) => x.id === id)!, D = DISTRICTS[s.district!];
@@ -408,7 +530,13 @@ export function makeShop(id: string, level = 0): Kit {
     for (const a of [-0.75, 0.75]) windowAt(base, Math.sin(a) * r, 0.4, Math.cos(a) * r, 0.22, 0.28, L.trim, a);
     if (floors > 1) for (const a of [-0.55, 0.55]) windowAt(base, Math.sin(a) * r, 1.14, Math.cos(a) * r, 0.24, 0.28, L.trim, a);
     doorAt(base, 0, r - 0.01, L.door);
-    if (L.roof === 'dome') {
+    if (L.roof === 'cone') {
+      // Only the eaves: the hat does the rest.
+      base.add('paint', L.trim, turned([[0, 0], [r + 0.06, 0], [r + 0.06, 0.07], [0, 0.07]], 32, 0.025), { at: [0, h - 0.02, 0] });
+      base.add('felt', roof, turned([[r + 0.14, 0], [r + 0.16, 0.03], [r - 0.05, 0.14], [0, 0.2]], 32, 0.03), { at: [0, h + 0.03, 0] });
+      top = h + 0.14;
+      tz = 0;
+    } else if (L.roof === 'dome') {
       base.add('paint', L.trim, turned([[0, 0], [r + 0.06, 0], [r + 0.06, 0.07], [0, 0.07]], 32, 0.025), { at: [0, h - 0.02, 0] });
       base.add('felt', roof, new THREE.SphereGeometry(r, 28, 12, 0, 6.2832, 0, HALF), { at: [0, h + 0.04, 0], scale: [1, 0.86, 1] });
       for (let i = 0; i < 8; i++) base.stitch('#d9d4ec', Array.from({ length: 7 }, (_, j) => { const e = (j / 6) * 1.35, a = (i / 8) * 6.2832; return v3(Math.cos(a) * Math.cos(e) * r * 1.012, h + 0.04 + Math.sin(e) * r * 0.872, Math.sin(a) * Math.cos(e) * r * 1.012); }), { up: v3(Math.cos((i / 8) * 6.2832), 0.6, Math.sin((i / 8) * 6.2832)), len: 0.08, gap: 0.06, thick: 0.014 });

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setSheen } from '../art/materials.ts';
 import { clamp } from '../shared/rng.ts';
+import { HOOP } from './track.ts';
 
 export type Quality = 'high' | 'medium' | 'low';
 const quadVert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -83,7 +84,7 @@ export class Stage {
   /** The part of the screen, in CSS pixels, that the hoop should fill. */
   frame = { x: 0, y: 0, w: innerWidth, h: innerHeight };
   /** World radius that must stay inside the frame. */
-  reach = 11.35;
+  reach = HOOP + 0.85;
   elevation = 61;
   nudge = new THREE.Vector3();
   private rt!: THREE.WebGLRenderTarget;
@@ -111,8 +112,8 @@ export class Stage {
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.03;
     const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -14.5;
-    sc.right = sc.top = 14.5;
+    sc.left = sc.bottom = -HOOP - 4;
+    sc.right = sc.top = HOOP + 4;
     sc.near = 1;
     sc.far = 70;
     this.scene.add(this.sun, this.sun.target, this.hemi);

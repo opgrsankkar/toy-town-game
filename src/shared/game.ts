@@ -7,7 +7,7 @@ import { PIECES, SHOPS, SPACES, districtOf, type PieceId } from './town.ts';
  * and the dice are passed in, so tests can replay anything.
  */
 export const START_MONEY = 40;
-export const GATE_PAY = 8;
+export const GATE_PAY = 10;
 export const TOLL = 3;
 export const MAX_PLAYERS = 8;
 export const AUCTION_MS = 9000;

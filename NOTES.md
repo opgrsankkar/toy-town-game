@@ -6,6 +6,9 @@
 - Playful but quick: each moment is over in a second or two.
 - Places are real, specific places with varied names ("Cranky's Yard", "Halfway to Mars"), never a trade good on a sign ("SEEDS", "JAM", "PICNIC").
 
+- Full size: 40 places, 28 of them for sale, in ten streets. No choice of board in the lobby.
+- The camera moves in to follow the dice and the piece, as the digital versions of the old game do, and comes back out.
+
 ## For later, not now
 - Bigger, chunkier shops and pieces, with less empty lawn in the middle.
 - More going on: townsfolk, animals, more moving things round the edges.

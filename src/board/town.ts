@@ -58,7 +58,9 @@ export class Town {
   /** One group per shop plot, filled when somebody buys it. */
   plots = new Map<number, { group: THREE.Group; paper: THREE.Group; level: number; pop: number; color: string }>();
   /** Where the dice land. */
-  green = { x: 1.35, z: 4.45, r: 1.0 };
+  green = { x: 0, z: 0.55, r: 1.05 };
+  /** The town hall clock: money from the town comes out here. */
+  hall = { x: 0, z: -4.6 };
   hairs = new Hairs();
 
   constructor() {
@@ -116,7 +118,7 @@ export class Town {
     k.add('felt', '#7da447', new THREE.TorusGeometry(R, 0.05, 8, 160).rotateX(HALF), { at: [0, 0.0, 0] });
     k.stitch('#f7efd8', Array.from({ length: 160 }, (_, i) => v3(Math.cos((i / 160) * 6.28319) * (R - 0.27), 0.03, Math.sin((i / 160) * 6.28319) * (R - 0.27))), { closed: true, len: 0.24, gap: 0.16, thick: 0.034 });
     const lawn = new THREE.Color('#9cc463').convertSRGBToLinear(), r = new Rng(8);
-    for (let i = 0; i < 5200; i++) {
+    for (let i = 0; i < 6900; i++) {
       const a = r.range(0, 6.283), d = Math.sqrt(r.next()) * (R - 0.1);
       this.hairs.tuft(Math.cos(a) * d, 0.06, Math.sin(a) * d, lawn, 0.3);
     }
@@ -125,9 +127,10 @@ export class Town {
       this.hairs.tuft(c * R, 0.03, s * R, lawn, 0.26, [c, s]);
     }
     // Lighter and darker meadows, each a separate piece of felt.
-    this.meadow(k, -5.0, -1.6, 0.95, 3.1, '#a0c365', 21);
-    this.meadow(k, 5.0, -1.6, 0.95, 3.1, '#76a048', 22);
-    this.meadow(k, this.green.x, this.green.z, 1.95, 0.72, '#a9cc6c', 23, 0.012);
+    this.meadow(k, -6.95, 0.2, 0.62, 3.6, '#a0c365', 21);
+    this.meadow(k, 6.95, 0.2, 0.62, 3.6, '#76a048', 22);
+    this.meadow(k, 0, 6.5, 3.6, 0.42, '#a0c365', 24);
+    this.meadow(k, this.green.x, this.green.z, 1.72, 1.32, '#a9cc6c', 23, 0.012);
   }
 
   private meadow(k: Kit, x: number, z: number, rx: number, rz: number, color: string, seed: number, y = 0.045) {
@@ -255,7 +258,7 @@ export class Town {
   /** The middle of town: market square, duck pond, the little railway and the green. */
   private middle(k: Kit) {
     // Pond: blue felt under a satin ribbon shore, with stitched ripples.
-    const px = -2.5, pz = 4.4, pond = wobble(1.25, 0.6, 36, 0.09, 31);
+    const px = 0, pz = -7.75, pond = wobble(1.32, 0.78, 36, 0.09, 31);
     k.add('felt', '#f0dfb6', cutout(shape(pond.map(([a, b]): [number, number] => [a * 1.13, b * 1.16]), 0.2), 0.03, 0.02, 4), { ...lay, at: [px, 0.1, pz] });
     k.add('felt', '#58aebb', cutout(shape(pond, 0.2), 0.02, 0.015, 4), { ...lay, at: [px, 0.128, pz] });
     for (const s of [0.42, 0.7]) k.stitch('#d9f0ee', pond.map(([a, b]) => v3(px + a * s, 0.157, pz - b * s)), { closed: true, len: 0.19, gap: 0.17, thick: 0.018 });
@@ -284,17 +287,17 @@ export class Town {
     }
 
     // The market square: a paving of cut wooden rounds, and a clock tower in the middle.
-    const cx = 0, cz = -2.75, r = new Rng(12);
-    k.add('felt', '#e7d2a4', cutout(shape(wobble(1.3, 2.5, 36, 0.03, 44), 0.2), 0.03, 0.02, 4), { ...lay, at: [cx, 0.1, cz] });
+    const { x: cx, z: cz } = this.hall, r = new Rng(12);
+    k.add('felt', '#e7d2a4', cutout(shape(wobble(1.42, 1.95, 36, 0.03, 44), 0.2), 0.03, 0.02, 4), { ...lay, at: [cx, 0.1, cz] });
     for (let ring = 0; ring < 5; ring++) {
       const n = 7 + ring * 6;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * 6.2832 + ring * 0.3, q = (0.42 + ring * 0.39);
-        if (q > 1.35) continue;
-        k.add('wood', ['#d9b27e', '#e6c696', '#c99a63', '#dfbd8b'][r.int(0, 3)], turned([[0, 0], [0.16, 0], [0.155, 0.03], [0, 0.035]], 12, 0.012), { at: [cx + Math.cos(a) * q * 0.82, 0.115, cz + Math.sin(a) * q * 1.62], rot: [0, r.range(0, 6), 0], scale: [r.range(0.95, 1.15), 1, r.range(0.85, 1)], shadow: false });
+        if (q > 1.4) continue;
+        k.add('wood', ['#d9b27e', '#e6c696', '#c99a63', '#dfbd8b'][r.int(0, 3)], turned([[0, 0], [0.16, 0], [0.155, 0.03], [0, 0.035]], 12, 0.012), { at: [cx + Math.cos(a) * q * 0.82, 0.115, cz + Math.sin(a) * q * 1.22], rot: [0, r.range(0, 6), 0], scale: [r.range(0.95, 1.15), 1, r.range(0.85, 1)], shadow: false });
       }
     }
-    this.clockTower(k, cx, cz - 0.7);
+    this.clockTower(k, cx, cz - 0.45);
     const stall = (x: number, z: number, a: string, b: string, fill: string, ry: number) => {
       const s = new Kit();
       s.add('wood', C.beech, block(0.8, 0.34, 0.4, 0.04), { at: [0, 0.18, 0] });
@@ -303,19 +306,20 @@ export class Town {
       for (let i = 0; i < 6; i++) for (const f of [1, -1]) s.add('felt', i % 2 ? b : a, cutout(shape([[-0.078, 0], [0.078, 0], [0.078, -0.32], [0, -0.38], [-0.078, -0.32]], 0.03), 0.02, 0.01), { at: [(i - 2.5) * 0.157, 0.98, f * 0.01], rot: [f * -0.98, 0, 0] });
       s.into(k, flat(x, 0.12, z, ry));
     };
-    stall(cx - 0.52, cz + 0.75, '#e8674c', C.white, '#f2b63c', 0.2);
-    stall(cx + 0.55, cz + 1.5, '#4f8f5c', C.white, '#e8674c', -0.2);
-    crate(k, cx - 0.75, cz - 0.05, '#d23f36', 0.9, 0.3);
-    crate(k, cx + 0.75, cz + 0.45, '#f2b63c', 0.9, -0.25);
+    stall(cx - 0.62, cz + 0.95, '#e8674c', C.white, '#f2b63c', 0.2);
+    stall(cx + 0.62, cz + 1.2, '#4f8f5c', C.white, '#e8674c', -0.2);
+    crate(k, cx - 0.92, cz - 0.05, '#d23f36', 0.9, 0.3);
+    crate(k, cx + 0.95, cz + 0.2, '#f2b63c', 0.9, -0.25);
 
     // Embroidered compass on the green, where the dice land.
     const g = this.green;
-    k.stitch('#fbf3dc', oval(1.45, 0.5, 60).map(([a, b]) => v3(g.x + a, 0.075, g.z + b)), { closed: true, len: 0.1, gap: 0.07, thick: 0.02 });
+    k.stitch('#fbf3dc', oval(1.36, 1.0, 60).map(([a, b]) => v3(g.x + a, 0.075, g.z + b)), { closed: true, len: 0.1, gap: 0.07, thick: 0.02 });
 
     this.railway(k);
     for (const [x, z, s, c, kind, seed] of [
-      [-5.75, 3.55, 0.62, '#83ab4b', 'pom', 5], [5.75, 5.0, 0.0, '#83ab4b', 'pom', 4], [-5.1, 1.75, 0.6, '#4f8a55', 'cone', 6], [5.2, 1.75, 0.62, '#4f8a55', 'cone', 1],
-      [-5.55, -5.35, 0.0, '#6f9d45', 'pom', 3], [0, -5.25, 0.8, '#83ab4b', 'pom', 12], [-0.62, -5.6, 0.62, '#5f9a57', 'cone', 13], [0.65, -5.55, 0.66, '#6f9d45', 'puff', 9],
+      [-6.95, -2.6, 0.62, '#4f8a55', 'cone', 6], [6.95, -2.6, 0.62, '#83ab4b', 'pom', 5], [-6.9, 1.6, 0.6, '#6f9d45', 'puff', 9], [6.9, 1.5, 0.6, '#4f8a55', 'cone', 1], [-6.95, -0.6, 0.45, '#83ab4b', 'pom', 3], [6.95, -0.7, 0.45, '#6f9d45', 'puff', 14],
+      [-1.25, 2.75, 0.7, '#83ab4b', 'pom', 12], [-0.75, 3.3, 0.42, '#5f9a57', 'cone', 13],
+      [-2.3, 6.5, 0.5, '#4f8a55', 'cone', 15], [0, 6.45, 0.55, '#83ab4b', 'pom', 16], [2.3, 6.5, 0.5, '#6f9d45', 'puff', 17],
     ] as const) if (s) tree(k, x, z, s, c, kind, seed);
     this.flowers(k);
     this.kiteSky();
@@ -352,7 +356,9 @@ export class Town {
 
   /** A wooden train on stitched rails, forever going round the middle. */
   private railway(k: Kit) {
-    const c = new THREE.CatmullRomCurve3([v3(-4.6, 0, 3.75), v3(-2.4, 0, 3.62), v3(0, 0, 3.66), v3(2.4, 0, 3.62), v3(4.5, 0, 3.75), v3(5.0, 0, 4.4), v3(4.4, 0, 5.2), v3(2.2, 0, 5.4), v3(0, 0, 5.42), v3(-2.2, 0, 5.4), v3(-4.4, 0, 5.2), v3(-5.05, 0, 4.4)], true, 'centripetal');
+    // Out past the pond and back round the square.
+    const half: [number, number][] = [[0, -9.75], [1.15, -9.6], [1.72, -8.8], [1.74, -7.2], [1.72, -5.6], [1.72, -4.0], [1.66, -2.5], [1.05, -1.75]];
+    const c = new THREE.CatmullRomCurve3([...half, [0, -1.62] as [number, number], ...half.slice(1).reverse().map(([x, z]): [number, number] => [-x, z])].map(([x, z]) => v3(x, 0, z)), true, 'centripetal');
     c.arcLengthDivisions = 400;
     const L = c.getLength(), n = Math.round(L / 0.27);
     for (let i = 0; i < n; i++) {
@@ -410,7 +416,7 @@ export class Town {
           p.at.copy(this.steamAt);
         }
         const s = 0.05 + Math.sin(Math.min(1, p.age * 1.25) * Math.PI) * 0.13;
-        mat.compose(v3(p.at.x + p.age * 0.35, p.at.y + p.age * 1.0, p.at.z - p.age * 0.1), q.setFromEuler(e.set(p.spin, p.age * 2, 0)), v3(s, s, s));
+        mat.compose(v3(p.at.x + p.age * 0.06, p.at.y + p.age * 1.0, p.at.z - p.age * 0.1), q.setFromEuler(e.set(p.spin, p.age * 2, 0)), v3(s, s, s));
         m.setMatrixAt(i, mat);
       });
       m.instanceMatrix.needsUpdate = true;
@@ -419,10 +425,10 @@ export class Town {
 
   private flowers(k: Kit) {
     const r = new Rng(77), cols = ['#fff6e2', '#f2b63c', '#e78a94', '#e8674c', '#b596c9'];
-    const free = (x: number, z: number) => SPOTS.every((s) => Math.hypot(s.x - x, s.z - z) > 1.55 && (Math.abs(s.plot.x - x) > 1.15 || Math.abs(s.plot.z - z) > 1.0)) && Math.hypot(x, z) < HOOP - 0.75 && !(Math.abs(x) < 5.4 && z > 3.3 && z < 5.8) && !(Math.abs(x) < 1.4 && z < 1);
+    const free = (x: number, z: number) => SPOTS.every((s) => (Math.abs(s.x - x) > 1.25 || Math.abs(s.z - z) > 1.25) && (Math.abs(s.plot.x - x) > 1.15 || Math.abs(s.plot.z - z) > 1.0)) && Math.hypot(x, z) < HOOP - 0.75 && !(Math.abs(x) < 2.1 && z < 2);
     let n = 0;
-    for (let i = 0; i < 900 && n < 58; i++) {
-      const x = r.range(-10, 10), z = r.range(-10, 10);
+    for (let i = 0; i < 900 && n < 72; i++) {
+      const x = r.range(-HOOP, HOOP), z = r.range(-HOOP, HOOP);
       if (!free(x, z)) continue;
       n++;
       const h = r.range(0.14, 0.26), c = r.pick(cols), s = r.range(0.75, 1.1);
@@ -449,7 +455,7 @@ export class Town {
       g.add(k.build(), a, b);
       this.root.add(g);
       this.idle.push((t) => {
-        const o = t * 0.16 + i * 2.6, rr = 2.7 + i * 1.1 + Math.sin(t * 0.21 + i) * 0.5;
+        const o = t * 0.16 + i * 2.6, rr = 3.4 + i * 1.5 + Math.sin(t * 0.21 + i) * 0.5;
         g.position.set(Math.cos(o) * rr, 3.0 + i * 0.4 + Math.sin(t * 0.9 + i) * 0.18, Math.sin(o) * rr * 0.72 - 1);
         g.rotation.set(0, -o, -0.18);
         const f = Math.sin(t * 6.5 + i * 2) * 0.5 * (0.55 + 0.45 * Math.sin(t * 0.7 + i));
@@ -462,8 +468,8 @@ export class Town {
   private edges(k: Kit) {
     // Hedges and trees in the gaps by the hoop.
     const seeds: [number, number, number, string, 'pom' | 'cone' | 'puff', number][] = [
-      [-8.35, -5.35, 0.62, '#4f8a55', 'cone', 27], [8.35, -5.35, 0.66, '#6f9d45', 'puff', 28], [0, -8.3, 1.0, '#83ab4b', 'pom', 30], [-0.85, -9.1, 0.75, '#4f8a55', 'cone', 31], [0.9, -9.0, 0.75, '#6f9d45', 'puff', 34],
-      [8.95, 5.0, 0.5, '#4f8a55', 'cone', 33], [-8.95, 5.0, 0.5, '#4f8a55', 'cone', 35],
+      [-9.55, -7.05, 0.62, '#4f8a55', 'cone', 27], [9.55, -7.05, 0.66, '#6f9d45', 'puff', 28], [0, -10.95, 1.0, '#83ab4b', 'pom', 30], [-0.95, -10.75, 0.72, '#4f8a55', 'cone', 31], [0.95, -10.7, 0.72, '#6f9d45', 'puff', 34],
+      [9.6, 7.0, 0.5, '#4f8a55', 'cone', 33], [-9.6, 7.0, 0.5, '#4f8a55', 'cone', 35],
     ];
     for (const [x, z, s, c, kind, seed] of seeds) tree(k, x, z, s, c, kind, seed);
   }

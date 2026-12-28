@@ -75,7 +75,7 @@ const phone = async (code, name, who, s) => { const { c, p } = await open(size(s
   }
   if (name === 'built' && who === 0) {
     const tap = async (sel, as) => { await p.locator(sel).first().click(); await p.waitForTimeout(700); if (as) await p.screenshot({ path: `${out}/phone-${as}-${s}.png` }); };
-    await tap('.aside >> nth=0', 'improve'); await tap('.quiet'); await tap('.aside >> nth=1', 'who'); await tap('.pieces .pick >> nth=0', 'swap');
+    await tap('.aside >> nth=0', 'improve'); await tap('.quiet'); await tap('.aside >> nth=1', 'who'); if (await p.locator('.pieces .pick').count()) await tap('.pieces .pick >> nth=0', 'swap');
     if (await p.locator('.tile').count()) await tap('.tile >> nth=0', 'swap-on');
     await tap('.self', 'me');
   } await c.close(); };

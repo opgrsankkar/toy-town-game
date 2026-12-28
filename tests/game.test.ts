@@ -21,9 +21,9 @@ const landOn = (g: Game, id: string, ...more: number[]) => {
 };
 
 test('the town is well formed', () => {
-  assert.equal(SPACES.length, 30);
-  assert.equal(new Set(SPACES.map((s) => s.id)).size, 30);
-  assert.equal(SHOPS.length, 22);
+  assert.equal(SPACES.length, 40);
+  assert.equal(new Set(SPACES.map((s) => s.id)).size, 40);
+  assert.equal(SHOPS.length, 28);
   for (const d of Object.keys(DISTRICTS) as DistrictId[]) assert.ok(districtOf(d).length >= 2);
   for (const { s } of SHOPS) {
     assert.equal(s.rent.length, 4);
